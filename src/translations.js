@@ -25,7 +25,7 @@ export const translations = {
     teluguVoiceUnavailable: 'No Telugu text-to-speech voice is available on this device. Enable a Telugu voice in your device settings, then try again.',
     speechFailed: 'The page guide could not be played. Check your device speech settings and try again.',
     readingPage: 'Reading the current page.',
-    heroEyebrow: 'ALLURI SITHARAMA RAJU DISTRICT ? SMART RURAL MOBILITY',
+    heroEyebrow: 'ALLURI SITHARAMA RAJU DISTRICT • SMART RURAL MOBILITY',
     heroTitle: 'Connecting Every Village. Empowering Every Journey.',
     heroIntro: 'Bringing conductorless smart bus transportation to the tribal heartland of Andhra Pradesh.',
     heroWalkUp: 'Walk-Up Travel',
