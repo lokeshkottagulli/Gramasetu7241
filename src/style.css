@@ -2015,8 +2015,44 @@ footer {
   font: 700 13px var(--font-body);
 }
 
+@media screen and (min-width: 600px), print {
+  .boarding-receipt {
+    width: min(100%, 680px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 30%);
+    grid-template-areas:
+      "heading code"
+      "route code"
+      "details code"
+      "total code"
+      "action action";
+    column-gap: 20px;
+    text-align: start;
+  }
+
+  .boarding-receipt-heading { grid-area: heading; }
+  .boarding-receipt-route { grid-area: route; }
+  .boarding-receipt > dl { grid-area: details; }
+  .boarding-receipt-total { grid-area: total; }
+  .boarding-receipt-code {
+    grid-area: code;
+    display: grid;
+    align-content: center;
+    text-align: center;
+    border-inline-start: 1px dashed #9e927d;
+    padding-inline-start: 16px;
+  }
+  .checkout-ticket-print { grid-area: action; justify-self: center; }
+}
+
+@page boarding-ticket {
+  size: landscape;
+  margin: 10mm;
+}
+
 @media print {
   body:has(.checkout-ticket) {
+    page: boarding-ticket;
     background: white;
   }
 
@@ -2033,7 +2069,7 @@ footer {
   }
 
   .checkout-ticket {
-    width: min(76mm, 100%);
+    width: min(175mm, 100%);
     margin: 0 auto;
     break-inside: avoid;
     box-shadow: none;
@@ -2702,3 +2738,62 @@ footer {
 .onboard summary { cursor:pointer; }
 .onboard-grid section > h2:not(:first-child) { margin-top:1.4rem; }
 
+
+@media screen and (max-width: 980px) {
+  .header nav.open {
+    top: 100%;
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .header .navitem { min-height: 44px; }
+}
+
+@media screen and (max-width: 760px) {
+  .header { gap: 4px; }
+  .header .brand { min-width: 0; gap: 5px; text-decoration: none; }
+  .header .brandmark { width: clamp(32px, 9vw, 48px); height: auto; }
+  .header .brand span { overflow: hidden; text-overflow: ellipsis; }
+  .header .accessibility-tools { flex: none; gap: 4px; }
+  .header .menu { flex: none; margin-left: 0; }
+  .header :is(.menu, .listen-button) { height: 44px; min-width: 44px; }
+  .header .language-select { height: 44px; font-size: 13px; }
+
+  .bus-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  .tracker-field, .onboard-grid section { min-width: 0; }
+  .onboard-grid button { max-width: 100%; white-space: normal; }
+
+  :is(main, .hero, .assistant-form) :is(select, input:not([type=checkbox]):not([type=radio]), textarea) {
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .assistant-root {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .assistant-drawer {
+    max-height: calc(100dvh - 85px - env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px - env(safe-area-inset-right) - env(safe-area-inset-left));
+  }
+}
+
+.staff-sign-in-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 2px 10px;
+  background: white;
+  border-radius: 8px;
+}
+.staff-sign-in-link img {
+  display: block;
+  width: 132px;
+  height: auto;
+}
+.staff-sign-in-link:focus-visible {
+  outline: 3px solid #d49a33;
+  outline-offset: 3px;
+}

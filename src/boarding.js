@@ -10,11 +10,15 @@ export function nearestStop(stops, coords, position) {
   coords = {...STOP_COORDS, ...coords};
   const { latitude, longitude } = position.coords;
   const scale = Math.cos(latitude * Math.PI / 180);
-  return stops.filter(stop => coords?.[stop]).sort((a, b) => distance(a) - distance(b))[0];
-  function distance(stop) {
-    const [lat, lon] = coords[stop];
-    return (lat - latitude) ** 2 + ((lon - longitude) * scale) ** 2;
+  let nearest = null;
+  for (const stop of stops) {
+    const point = coords[stop];
+    if (!Array.isArray(point) || !point.every(Number.isFinite)) continue;
+    const [lat, lon] = point;
+    const km = 111.195 * Math.hypot(lat - latitude, (lon - longitude) * scale);
+    if (!nearest || km < nearest.km) nearest = {stop, km};
   }
+  return nearest;
 }
 
 const key = 'gramasetu-onboard-pilot-v1';

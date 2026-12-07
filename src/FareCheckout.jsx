@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { nearestStop } from './boarding.js';
 import QRCode from 'qrcode';
 import { checkoutCopy } from './checkoutCopy.js';
@@ -129,6 +129,8 @@ export default function FareCheckout({ routes, stopCoords, initialTrip, language
   const [routeId, setRouteId] = useState(initialTrip?.routeId ?? routes[0]?.id);
   const [from, setFrom] = useState(initialTrip?.from ?? '');
   const [to, setTo] = useState(initialTrip?.to ?? '');
+  const [fromMandal, setFromMandal] = useState('');
+  const [toMandal, setToMandal] = useState('');
   const [count, setCount] = useState('1');
   const [options, setOptions] = useState(null);
   const [order, setOrder] = useState(savedOrder);
@@ -144,20 +146,36 @@ export default function FareCheckout({ routes, stopCoords, initialTrip, language
     locationRequest.current++;
     setLocationStatus('');
   }
-  function locateBoardingStop() {
+  const locateBoardingStop = useCallback(() => {
     const request = ++locationRequest.current;
-    if (!navigator.geolocation || !route) { setLocationStatus('locationFailed'); return; }
+    if (!navigator.geolocation || !routes.length) { setLocationStatus('locationFailed'); return; }
     setLocationStatus('locating');
     navigator.geolocation.getCurrentPosition(position => {
       if (request !== locationRequest.current) return;
-      const stop = nearestStop(route.stops, stopCoords, position);
-      if (!stop || stop === to) { setLocationStatus(stop ? 'sameStop' : 'locationFailed'); return; }
-      setFrom(stop);
-      setLocationStatus('located');
+      let nearest;
+      let nextRoute;
+      for (const candidate of routes) {
+        // Outbound destinations can be in another mandal.
+        const destinations = new Set((candidate.connectivity || '').split(',').map(name => name.trim()));
+        const localStops = candidate.stops.filter(stop => !destinations.has(stop));
+        const match = nearestStop(localStops, stopCoords, position);
+        if (match && (!nearest || match.km < nearest.km ||
+            (match.km === nearest.km && candidate.id === routeId))) {
+          nearest = match;
+          nextRoute = candidate;
+        }
+      }
+      if (!nearest || nearest.km > 5) { setLocationStatus('noNearbyStop'); return; }
+      setFromMandal('');
+      setToMandal('');
+      setRouteId(nextRoute.id);
+      setFrom(nearest.stop);
+      if (to === nearest.stop || !nextRoute.stops.includes(to)) setTo('');
+      setLocationStatus('mandalDetected');
     }, error => {
       if (request === locationRequest.current) setLocationStatus(error.code === 1 ? 'locationDenied' : 'locationFailed');
-    }, {enableHighAccuracy:true, timeout:10000, maximumAge:30000});
-  }
+    }, {enableHighAccuracy:true, timeout:10000, maximumAge:0});
+  }, [routes, stopCoords, routeId, to]);
   const checkoutSignal = useRef(null);
   const [sharedToken] = useState(() => window.location.hash.startsWith(testCheckoutFragment)
     ? window.location.hash.slice(testCheckoutFragment.length) : '');
@@ -210,10 +228,70 @@ export default function FareCheckout({ routes, stopCoords, initialTrip, language
     }
 
     restoreCheckout();
-    return () => controller.abort();
+    return () => { locationRequest.current++; controller.abort(); };
   }, [sharedToken]);
 
+  useEffect(() => {
+    // Retain QR-linked routes, restored payments, and manual selections.
+    if (!order && !resuming && !initialTrip && locationRequest.current === 0) locateBoardingStop();
+  }, [order, resuming, initialTrip, locateBoardingStop]);
+
   const route = routes.find(item => item.id === (order?.routeId ?? routeId));
+  function resolveStop(candidate, mandalId, stop) {
+    if (!mandalId) return !stop || candidate.stops.includes(stop) ? stop : null;
+    const mandal = routes.find(item => item.id === mandalId);
+    if (!mandal) return null;
+    if (candidate.id === mandalId) return mandal.stops[0] ?? null;
+    const name = mandal.name.replace(/ (Mandal|Valley)$/i, '');
+    return candidate.stops.find(item => item === name || item === mandal.stops[0]) ?? null;
+  }
+
+  function mandalTrip(side, id) {
+    const boarding = side === 'from';
+    const otherStop = boarding ? to : from;
+    const preferred = otherStop ? routeId : id;
+    const candidates = [routes.find(item => item.id === preferred), ...routes.filter(item => item.id !== preferred)];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const start = resolveStop(candidate, boarding ? id : fromMandal, from);
+      const end = resolveStop(candidate, boarding ? toMandal : id, to);
+      if (start !== null && end !== null && start !== end) return {candidate, start, end};
+    }
+    return null;
+  }
+
+  function stopSelector(side) {
+    const boarding = side === 'from';
+    const selected = boarding ? fromMandal : toMandal;
+    const stop = boarding ? from : to;
+    const setMandal = boarding ? setFromMandal : setToMandal;
+    const trips = routes.map(item => ({item, trip:mandalTrip(side, item.id)}));
+    function change(value) {
+      resetLocation();
+      if (value.startsWith('mandal:')) {
+        const id = value.slice(7);
+        const trip = trips.find(entry => entry.item.id === id)?.trip;
+        if (!trip) return;
+        setMandal(id);
+        setRouteId(trip.candidate.id);
+        setFrom(trip.start);
+        setTo(trip.end);
+      } else {
+        setMandal('');
+        (boarding ? setFrom : setTo)(value);
+      }
+    }
+    return <select id={'checkout-' + side} value={selected ? 'mandal:' + selected : stop} onChange={e => change(e.target.value)} required>
+      <option value="">{text.selectStop}</option>
+      <optgroup label={language === 'te' ? 'మండలాలు' : 'Mandals'}>
+        {trips.map(({item, trip}) => <option key={item.id} value={'mandal:' + item.id} disabled={!trip}>{item.name}</option>)}
+      </optgroup>
+      <optgroup label={language === 'te' ? 'బస్సు స్టాప్‌లు' : 'Bus stops'}>
+        {route?.stops.map(item => <option key={item} disabled={item === (boarding ? to : from)}>{item}</option>)}
+      </optgroup>
+    </select>;
+  }
+
   const validTrip = from !== to && route?.stops.includes(from) && route.stops.includes(to);
   const passengers = order?.passengers ?? Number(count);
   const validCount = Number.isInteger(passengers) && passengers >= 1 && passengers <= 20;
@@ -345,6 +423,8 @@ export default function FareCheckout({ routes, stopCoords, initialTrip, language
             <label htmlFor="checkout-route">{text.route}</label>
             <select id="checkout-route" value={routeId} onChange={event => {
               resetLocation();
+              setFromMandal('');
+              setToMandal('');
               setRouteId(event.target.value);
               setFrom('');
               setTo('');
@@ -354,19 +434,13 @@ export default function FareCheckout({ routes, stopCoords, initialTrip, language
             <div className="checkout-stops">
               <div>
                 <label htmlFor="checkout-from">{fromStop}</label>
-                <select id="checkout-from" value={from} onChange={event => { resetLocation(); setFrom(event.target.value); }} required>
-                  <option value="">{text.selectStop}</option>
-                  {route?.stops.map(stop => <option key={stop} disabled={stop === to}>{stop}</option>)}
-                </select>
+                {stopSelector('from')}
                 <button type="button" className="outline" disabled={busy || locationStatus === 'locating'} onClick={locateBoardingStop}>{text.useLocation}</button>
-                <small role="status">{locationStatus && text[locationStatus]}{locationStatus === 'located' && ' · ' + from}</small>
+                {locationStatus && <small role="status">{text[locationStatus]}{locationStatus === 'mandalDetected' && ' · ' + route?.name}</small>}
               </div>
               <div>
                 <label htmlFor="checkout-to">{toStop}</label>
-                <select id="checkout-to" value={to} onChange={event => { resetLocation(); setTo(event.target.value); }} required>
-                  <option value="">{text.selectStop}</option>
-                  {route?.stops.map(stop => <option key={stop} disabled={stop === from}>{stop}</option>)}
-                </select>
+                {stopSelector('to')}
               </div>
             </div>
             <label htmlFor="checkout-count">{text.passengers}</label>

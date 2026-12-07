@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import {
   BusFront, Ticket, MapPin, Wallet,
   ArrowRight, Menu, X, Route, Clock, Activity,
-  MessageSquare, Info, Navigation, ShieldCheck, Volume2, VolumeX
+  MessageSquare, Info, Navigation, Volume2, VolumeX
 } from 'lucide-react';
 import './style.css';
 const Onboard = lazy(() => import('./Onboard.jsx'));
@@ -19,6 +19,7 @@ import { translations } from './translations.js';
 const LiveTracker = lazy(() => import('./LiveTracker.jsx'));
 const RouteMap = lazy(() => import('./RouteMap.jsx'));
 
+const staffPortal = ['/admin', '/admin/'].includes(location.pathname);
 const initialLanguage = () => localStorage.getItem('smartbus_language') === 'te' ? 'te' : 'en';
 
 /* ─── App ─── */
@@ -29,7 +30,7 @@ function App({ initialGuide }) {
   const { routes, stops: allStops, schedules: scheduleDetails, fleet: demoFleet } = guide;
   const totalStops = allStops.length;
   const totalRoutes = routes.length;
-  const [page, setPage] = useState(() => (new URLSearchParams(location.search).has('board') || window.location.hash.startsWith(testCheckoutFragment)) ? 'checkout' : 'home');
+  const [page, setPage] = useState(() => staffPortal ? 'admin' : checkoutLink ? 'checkout' : 'home');
   useEffect(() => {
     if (initialGuide !== bundledGuide) return;
     const controller = new AbortController();
@@ -40,7 +41,7 @@ function App({ initialGuide }) {
   }, [initialGuide]);
 
   useEffect(() => {
-    if (page !== 'home' || guide === refreshedGuide) return;
+    if ((!staffPortal && page !== 'home') || guide === refreshedGuide) return;
     setGuide(refreshedGuide);
     const stops = refreshedGuide.stops;
     setHeroFrom(value => stops.includes(value) ? value : stops[0]);
@@ -265,11 +266,11 @@ function App({ initialGuide }) {
       {/* ── HEADER ── */}
       <header>
         <div className="header inner">
-          <button className="brand" onClick={() => navigate('home')}>
+          <a className="brand" href="/" aria-label={text.navHome}>
             <img className="brandmark" src={import.meta.env.BASE_URL + "gramasetu-brand.webp"} width="52" height="52" alt="" />
             <span>{text.brandName}</span>
-          </button>
-          <nav className={mobile ? 'open' : ''}>
+          </a>
+          {!staffPortal && <nav id="passenger-nav" className={mobile ? 'open' : ''}>
             <Nav p="home" icon={BusFront} label={text.navHome} />
             <Nav p="routes" icon={Route} label={text.navRoutes} />
             <Nav p="checkout" icon={Wallet} label={checkoutCopy[language].title} />
@@ -277,8 +278,7 @@ function App({ initialGuide }) {
             <Nav p="schedules" icon={Clock} label={text.navSchedules} />
             <Nav p="track" icon={Navigation} label={text.navTrack} />
             <Nav p="status" icon={Activity} label={text.navStatus} />
-            <Nav p="admin" icon={ShieldCheck} label={text.navAdmin} />
-          </nav>
+          </nav>}
           <div className="accessibility-tools">
             <label className="sr-only" htmlFor="language-select">{text.languageLabel}</label>
             <select
@@ -302,7 +302,7 @@ function App({ initialGuide }) {
               <span>{isSpeaking ? (language === 'te' ? 'ఆపండి' : 'Stop') : text.listenLabel}</span>
             </button>
           </div>
-          <button className="menu" onClick={() => setMobile(!mobile)}>{mobile ? <X /> : <Menu />}</button>
+          {!staffPortal && <button type="button" className="menu" aria-controls="passenger-nav" aria-expanded={mobile} aria-label={language === "te" ? "ప్రధాన మెనూ" : "Main menu"} onClick={() => setMobile(!mobile)}>{mobile ? <X /> : <Menu />}</button>}
         </div>
       </header>
       {speechMessage && (
@@ -573,10 +573,10 @@ function App({ initialGuide }) {
         </main>
       )}
 
-      {assistantLoaded ? <Suspense fallback={null}><PassengerAssistant language={language} initiallyOpen /></Suspense> :
+      {!staffPortal && (assistantLoaded ? <Suspense fallback={null}><PassengerAssistant language={language} initiallyOpen /></Suspense> :
         <div className="assistant-root"><button type="button" className="primary assistant-fab" aria-expanded={false} onClick={() => setAssistantLoaded(true)}>
           <MessageSquare size={18} aria-hidden="true" /><span>{language === 'te' ? 'సహాయకుడు' : 'Ask Gramasetu'}</span>
-        </button></div>}
+        </button></div>)}
 
       <footer>
         <div className="inner footer-inner">
@@ -584,7 +584,12 @@ function App({ initialGuide }) {
             <img className="brandmark" src={import.meta.env.BASE_URL + "gramasetu-brand.webp"} width="52" height="52" alt="" />
             <span>{text.brandName}</span>
           </div>
-          <p>{text.walkUpFooter}</p>
+          {staffPortal ? <a href="/">{text.navHome}</a> : <>
+            <p>{text.walkUpFooter}</p>
+            <a className="staff-sign-in-link" href="/admin">
+              <img src={import.meta.env.BASE_URL + 'staff-sign-in.png'} alt={language === 'te' ? 'సిబ్బంది ప్రవేశం' : 'Staff sign-in'} loading="lazy" />
+            </a>
+          </>}
           <span>© 2026 {text.brandName}</span>
         </div>
       </footer>
@@ -624,5 +629,6 @@ function CheckoutGuideLoader() {
   );
 }
 
-const checkoutLink = new URLSearchParams(location.search).has('board') || location.hash.startsWith(testCheckoutFragment);
+const checkoutLink = !staffPortal && (new URLSearchParams(location.search).has('board') || location.hash.startsWith(testCheckoutFragment));
+if (staffPortal) document.title = 'Gramasetu | Staff dashboard';
 createRoot(document.getElementById('root')).render(checkoutLink ? <CheckoutGuideLoader /> : <App initialGuide={bundledGuide} />);

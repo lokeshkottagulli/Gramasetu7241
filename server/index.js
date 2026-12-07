@@ -28,7 +28,7 @@ async function serveFile(request, response) {
     response.writeHead(400).end();
     return;
   }
-  const file = resolve(dist, '.' + (pathname === '/' ? '/index.html' : pathname));
+  const file = resolve(dist, '.' + (['/', '/admin', '/admin/'].includes(pathname) ? '/index.html' : pathname));
   if (/[\\:\0]/.test(pathname) || !file.startsWith(dist + sep) || !types.has(extname(file))) {
     response.writeHead(404).end();
     return;
