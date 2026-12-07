@@ -182,9 +182,9 @@ export default function AdminDashboard({ routes, language }) {
         signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
       }).catch(() => null);
       if (signal.aborted) return;
-      if (session?.signedIn === true) {
+      if (typeof session?.signedIn === 'boolean') {
         setBackend('node');
-        setSignedIn(true);
+        setSignedIn(session.signedIn);
         return;
       }
 
@@ -196,8 +196,7 @@ export default function AdminDashboard({ routes, language }) {
       }
 
       setSignedIn(false);
-      if (session?.signedIn === false) setBackend('node');
-      else setError(supabaseConfigured ? 'unavailable' : 'unconfigured');
+      setError(supabaseConfigured ? 'unavailable' : 'unconfigured');
     }
 
     selectBackend();
