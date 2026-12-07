@@ -9,7 +9,6 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 
-const defaultGatewayModel = 'google/gemini-3.8-flash';
 const defaultGroqModel = 'openai/gpt-oss-120b';
 
 function json(status: number, body: Record<string, unknown>) {
@@ -38,16 +37,8 @@ function getSupabaseReadClient() {
   });
 }
 
-function hasGatewayAuth() {
-  return Boolean((Deno.env.get('AI_GATEWAY_API_KEY') ?? '').trim());
-}
-
 function hasGroqAuth() {
   return Boolean((Deno.env.get('GROQ_API_KEY') ?? '').trim());
-}
-
-function hasProviderAuth() {
-  return hasGatewayAuth() || hasGroqAuth();
 }
 
 function getGroqModel() {
@@ -56,9 +47,6 @@ function getGroqModel() {
 }
 
 function resolveModel() {
-  if (hasGatewayAuth()) {
-    return (Deno.env.get('AI_GATEWAY_MODEL') ?? '').trim() || defaultGatewayModel;
-  }
   const groq = createGroq({ apiKey: (Deno.env.get('GROQ_API_KEY') ?? '').trim() });
   return groq(getGroqModel());
 }
@@ -264,11 +252,11 @@ Deno.serve(async (req: Request) => {
   const { pathname } = new URL(req.url);
   if (pathname.endsWith('/status')) {
     if (req.method !== 'GET') return json(405, { error: 'method' });
-    return json(200, { configured: hasProviderAuth(), backend: 'supabase' });
+    return json(200, { configured: hasGroqAuth(), backend: 'supabase' });
   }
 
   if (req.method !== 'POST') return json(405, { error: 'method' });
-  if (!hasProviderAuth()) return json(503, { error: 'assistantUnavailable' });
+  if (!hasGroqAuth()) return json(503, { error: 'assistantUnavailable' });
 
   let body: Record<string, unknown>;
   try {
@@ -285,7 +273,7 @@ Deno.serve(async (req: Request) => {
 
   const agent = new ToolLoopAgent({
     model: resolveModel(),
-    ...(!hasGatewayAuth() && getGroqModel().startsWith('openai/gpt-oss-') && {
+    ...(getGroqModel().startsWith('openai/gpt-oss-') && {
       providerOptions: { groq: { parallelToolCalls: false } },
     }),
     instructions: `${baseInstructions}\n\nRespond in ${language === 'te' ? 'Telugu (తెలుగు), keeping official place/route codes like ASR-01 readable' : 'English'}.`,

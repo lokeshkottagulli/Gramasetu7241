@@ -3,7 +3,7 @@
 React walk-up passenger guide backed by a Node.js HTTP API. Transit data lives in `server/guide-data.js`.
 
 ## Requirements
-- Node.js 24 LTS
+- Node.js 26.x
 - npm 11
 
 ## Run locally
@@ -20,11 +20,9 @@ npm run preview
 ```
 Deploy the generated `dist/` folder to a static host.
 
-## Deploy to Vercel
+## Deploy to Render
 
-Import the repository in Vercel and use the repository root. `vercel.json` installs dependencies from the npm lockfile, runs `npm run build:turbo`, and publishes `dist/`. The same build command works locally. Turborepo caches the Vite output and accounts for changes to `VITE_*` variables and `.env` files.
-
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel environments you deploy to. Use a Supabase project with the repository's migrations applied and the `admin-api`, `checkout-api`, and `passenger-assistant` Edge Functions deployed. Configure the functions' service credentials in Supabase. Vercel serves the frontend, and the browser uses Supabase for admin, checkout, and the assistant.
+Connect the repository to a Node web service. Set the build command to `npm ci --include=dev && npm run build` and the start command to `npm start`. Configure the project environment variables from `.env.example` in the service settings. Set `GROQ_API_KEY` to enable the passenger assistant.
 
 ## VS Code Go Live
 

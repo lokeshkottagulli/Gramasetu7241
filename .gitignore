@@ -5,7 +5,6 @@ node_modules/
 dist/
 dist-ssr/
 .turbo/
-.vercel/
 
 # Environment files
 .env

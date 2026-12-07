@@ -6,20 +6,11 @@ import { loadTransitGuide } from './guide-store.js';
 import { readBody } from './http-body.js';
 import { createRateLimiter, getClientIp, isTrustedBrowserOrigin } from './security.js';
 
-const defaultGatewayModel = 'google/gemini-3.8-flash';
 const defaultGroqModel = 'openai/gpt-oss-120b';
 const assistantLimiter = createRateLimiter({ windowMs: 60000, max: 20, maxEntries: 2048 });
 
-function hasGatewayAuth() {
-  return Boolean(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim());
-}
-
 function hasGroqAuth() {
   return Boolean(process.env.GROQ_API_KEY?.trim());
-}
-
-function hasProviderAuth() {
-  return hasGatewayAuth() || hasGroqAuth();
 }
 
 function getGroqModel() {
@@ -27,20 +18,7 @@ function getGroqModel() {
   return !model || model === 'llama-3.3-70b-versatile' ? defaultGroqModel : model;
 }
 
-function getModelLabel() {
-  if (hasGatewayAuth()) {
-    return process.env.AI_GATEWAY_MODEL?.trim() || defaultGatewayModel;
-  }
-  if (hasGroqAuth()) {
-    return getGroqModel();
-  }
-  return process.env.AI_GATEWAY_MODEL?.trim() || defaultGatewayModel;
-}
-
 function resolveModel() {
-  if (hasGatewayAuth()) {
-    return process.env.AI_GATEWAY_MODEL?.trim() || defaultGatewayModel;
-  }
   return groq(getGroqModel());
 }
 
@@ -217,7 +195,7 @@ Rules:
 - Write clean plain text only (never use Markdown asterisks like ** or *). Use short lines and • bullets when listing items.`;
 
 export const passengerAgent = new ToolLoopAgent({
-  model: getModelLabel(),
+  model: getGroqModel(),
   instructions: baseInstructions,
   callOptionsSchema: z.object({
     language: z.enum(['en', 'te']).default('en'),
@@ -225,7 +203,7 @@ export const passengerAgent = new ToolLoopAgent({
   prepareCall: ({ options, ...settings }) => ({
     ...settings,
     model: resolveModel(),
-    ...(!hasGatewayAuth() && getGroqModel().startsWith('openai/gpt-oss-') && {
+    ...(getGroqModel().startsWith('openai/gpt-oss-') && {
       providerOptions: { groq: { parallelToolCalls: false } },
     }),
     instructions: `${baseInstructions}\n\nRespond in ${options.language === 'te' ? 'Telugu (తెలుగు), keeping official place/route codes like ASR-01 readable' : 'English'}.`,
@@ -237,7 +215,7 @@ export const passengerAgent = new ToolLoopAgent({
 function safeStreamError(error) {
   const status = error?.statusCode ?? error?.status;
   if (status === 401 || status === 403) {
-    return 'Assistant API authentication failed. Check the configured API key or Vercel OIDC.';
+    return 'Assistant API authentication failed. Check the configured Groq API key.';
   }
   if (status === 402) {
     return 'AI provider credits or budget limit reached.';
@@ -255,7 +233,7 @@ function sendJson(response, status, body) {
 export async function handleAssistant(request, response, path) {
   if (path === '/api/assistant/status') {
     if (request.method !== 'GET') return sendJson(response, 405, { error: 'method' });
-    return sendJson(response, 200, { configured: hasProviderAuth() });
+    return sendJson(response, 200, { configured: hasGroqAuth() });
   }
 
   if (path !== '/api/assistant') {
@@ -270,7 +248,7 @@ export async function handleAssistant(request, response, path) {
   if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) {
     return sendJson(response, 415, { error: 'contentType' });
   }
-  if (!hasProviderAuth()) {
+  if (!hasGroqAuth()) {
     return sendJson(response, 503, { error: 'assistantUnavailable' });
   }
 
