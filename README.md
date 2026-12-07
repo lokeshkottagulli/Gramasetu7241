@@ -123,3 +123,7 @@ smartbus/
     style.css
   README.md
 ```
+
+### Citizen pass issuance
+
+In the staff portal, enter the applicant details, upload a JPEG portrait, select the validity dates and enter the pass fee in rupees. Choose **Collect payment and issue pass** to open Razorpay. After the gateway confirms capture, the issued pass displays the portrait and a printable receipt QR containing the amount, payment method, payment reference and pass number. Test payments are labeled. For hosted issuance, apply the citizen pass payment migration and deploy the updated admin-api function.

@@ -1,3 +1,4 @@
+import { razorpayRequest } from '../_shared/razorpayRequest.ts';
 import { handleRecharge } from '../_shared/recharge.js';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -124,23 +125,6 @@ function getRazorpayConfig() {
     validityMinutes: Number.isSafeInteger(validityMinutes) && validityMinutes >= 1 && validityMinutes <= 10080 ? validityMinutes : 720,
     fareOverrides,
   };
-}
-
-async function razorpayRequest(key: string, secret: string, path: string, body?: Record<string, unknown>) {
-  const credentials = btoa(`${key}:${secret}`);
-  const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    redirect: 'error',
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`Razorpay API HTTP ${response.status}`);
-  return response.json();
 }
 
 async function validRazorpayProof(secret: string, orderId: string, proof: Record<string, unknown> | undefined): Promise<boolean> {

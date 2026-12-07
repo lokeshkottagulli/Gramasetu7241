@@ -1793,9 +1793,26 @@ footer {
   margin-top: 14px;
 }
 
-.admin-sign-in button {
+.admin-sign-in > button {
   margin-top: 14px;
 }
+
+.admin-password-field { position: relative; }
+.admin-password-field .form-input { width: 100%; padding-inline-end: 48px; }
+.admin-password-field input::-ms-reveal { display: none; }
+.admin-password-field button {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  color: #40516b;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.admin-password-field button:focus-visible { outline: 2px solid currentColor; }
 
 .admin-loading {
   text-align: center;
@@ -2796,4 +2813,78 @@ footer {
 .staff-sign-in-link:focus-visible {
   outline: 3px solid #d49a33;
   outline-offset: 3px;
+}
+
+.citizen-passes fieldset { border:0; padding:0; margin:1rem 0; display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:end; }
+.citizen-passes label { display:grid; gap:.3rem; min-width:0; }
+.citizen-passes summary { cursor:pointer; }
+
+.citizen-passes .pass-consent { grid-column: 1/-1; display:flex; align-items:flex-start; gap:.65rem; font-weight:400; }
+.citizen-passes .pass-consent input { flex:none; width:18px; height:18px; }
+.pass-otp-status { grid-column:1/-1; }
+
+.citizen-passes .registration-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:stretch; gap:14px; }
+.registration-layout .registration-group { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); align-content:start; align-items:start; min-width:0; padding:14px; margin:0; border:1px solid #d6e1e4; border-radius:10px; }
+.registration-group legend { padding:0 6px; color:#25516b; font-weight:700; }
+.registration-layout .full-row,.registration-validity { grid-column:1/-1; }
+.registration-validity { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px; }
+.registration-layout select,.registration-layout input:not([type=checkbox]):not([type=file]),.registration-layout textarea { width:100%; min-width:0; border:1px solid #cbd5df; border-radius:6px; padding:9px; font:inherit; }
+.registration-layout .applicant-photo { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.portrait-actions,.registration-phone { display:flex; align-items:center; gap:6px; }
+.portrait-actions { flex-wrap:wrap; justify-content:center; }
+.portrait-preview { width:84px; aspect-ratio:7/9; background:#edf3f3; color:#617982; display:grid; place-items:center; }
+.portrait-preview img,.issued-portrait { width:100%; height:100%; object-fit:cover; }
+@media (max-width:650px) { .citizen-passes .registration-layout { grid-template-columns:minmax(0,1fr); } }
+
+
+.citizen-pass-card {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: min(85.60mm, 100%);
+  aspect-ratio: 85.60 / 53.98;
+  display: grid;
+  grid-template: 19% minmax(0,1fr) 16% / minmax(0,1fr) auto;
+  overflow: hidden;
+  margin: 1rem 0 .65rem;
+  border: 1px solid #a9bcc4;
+  border-radius: 3mm;
+  background: #fffdf6;
+  color: #182b3c;
+  line-height: 1.2;
+}
+.pass-brand, .pass-reference { grid-column: 1/-1; display: flex; align-items: center; }
+.pass-brand { gap: 2cqw; padding: 0 3cqw; color: white; background: #1a2743; border-bottom: .7mm solid #d69e34; }
+.pass-brand img { width: 7.5cqw; height: 7.5cqw; object-fit: contain; }
+.pass-brand > div { display:flex; flex:1; justify-content:space-between; align-items:center; gap:2cqw; }
+.pass-brand strong { font-size:4.6cqw; }
+.pass-brand h3 { margin:0; color:inherit; font-size:3.6cqw; }
+.pass-identity { display:flex; align-items:center; gap:2cqw; padding:2cqw 0 2cqw 3cqw; min-width:0; }
+.pass-identity .issued-portrait { width:18cqw; height:24cqw; flex:none; border-radius:1mm; object-fit:cover; }
+.pass-holder { min-width:0; overflow-wrap:anywhere; }
+.pass-holder > strong { display:block; font-size:3.9cqw; line-height:1.1; }
+.pass-holder > strong.long-pass-name { font-size:2.8cqw; }
+.pass-fields { margin:1.5cqw 0 0; display:grid; gap:.65cqw; }
+.pass-fields > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 1cqw; }
+.pass-fields dt, .pass-reference span { font-size:2.6cqw; color:#405564; }
+.pass-fields dd { margin:0; font-size:3cqw; font-weight:650; }
+.pass-payment-receipt { width:30cqw; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-right:2cqw; text-align:center; }
+.pass-payment-receipt h4, .pass-payment-receipt p { margin:0; font-size:2.55cqw; line-height:1.2; }
+.pass-payment-receipt .checkout-qr { order:-1; width:25cqw; height:25cqw; border:0; image-rendering:pixelated; }
+.pass-reference { justify-content:space-between; padding:0 3cqw; gap:1cqw; border-top:1px solid #c4cfd2; }
+.pass-reference strong { font:600 2.55cqw monospace; }
+
+@page citizen-pass { size:85.60mm 53.98mm; margin:0; }
+@media print {
+  body:has(.citizen-pass-card) { page:citizen-pass; }
+  :is(html, body, body *):has(.citizen-pass-card) {
+    display:block !important; position:static !important; margin:0 !important; padding:0 !important;
+    width:auto !important; max-width:none !important; min-height:0 !important; height:auto !important;
+    border:0 !important; box-shadow:none !important; background:white !important;
+  }
+  body:has(.citizen-pass-card) > :not(.citizen-pass-card):not(:has(.citizen-pass-card)),
+  body :has(.citizen-pass-card) > :not(.citizen-pass-card):not(:has(.citizen-pass-card)) { display:none !important; }
+  .citizen-pass-card {
+    width:85.60mm; height:53.98mm; margin:0; break-inside:avoid;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact;
+  }
 }

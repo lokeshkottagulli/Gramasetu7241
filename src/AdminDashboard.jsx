@@ -1,5 +1,6 @@
+import CitizenPasses from './CitizenPasses.jsx';
 import React, { useEffect, useState } from 'react';
-import { LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react';
 import { invokeEdgeJson, supabase, supabaseConfigured } from './supabaseClient.js';
 
 export const adminCopy = {
@@ -7,6 +8,8 @@ export const adminCopy = {
     title: 'Admin dashboard',
     username: 'Username or email',
     password: 'Password',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     signIn: 'Sign in',
     signOut: 'Sign out',
     refresh: 'Refresh',
@@ -65,6 +68,8 @@ export const adminCopy = {
     title: 'నిర్వహణ డ్యాష్‌బోర్డ్',
     username: 'వినియోగదారు పేరు లేదా ఇమెయిల్',
     password: 'పాస్‌వర్డ్',
+    showPassword: 'పాస్‌వర్డ్ చూపించు',
+    hidePassword: 'పాస్‌వర్డ్ దాచు',
     signIn: 'సైన్ ఇన్',
     signOut: 'సైన్ అవుట్',
     refresh: 'తాజా సమాచారం',
@@ -161,6 +166,7 @@ export default function AdminDashboard({ routes, language }) {
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [filter, setFilter] = useState('');
   const date = new Intl.DateTimeFormat(language === 'te' ? 'te-IN' : 'en-IN', {
@@ -309,6 +315,7 @@ export default function AdminDashboard({ routes, language }) {
         setSessionToken(session.access_token);
       }
       if (form.elements.password) form.elements.password.value = '';
+      setPasswordVisible(false);
       setSignedIn(true);
     } catch (err) {
       if (err.status === 401) {
@@ -412,15 +419,22 @@ export default function AdminDashboard({ routes, language }) {
             required
           />
           <label htmlFor="admin-password">{text.password}</label>
-          <input
-            id="admin-password"
-            name="password"
-            type="password"
-            className="form-input"
-            autoComplete="current-password"
-            maxLength="256"
-            required
-          />
+          <div className="admin-password-field">
+            <input
+              id="admin-password"
+              name="password"
+              type={passwordVisible ? 'text' : 'password'}
+              className="form-input"
+              autoComplete="current-password"
+              maxLength="256"
+              required
+            />
+            <button type="button" aria-controls="admin-password"
+              aria-label={passwordVisible ? text.hidePassword : text.showPassword}
+              onClick={() => setPasswordVisible(visible => !visible)}>
+              {passwordVisible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+            </button>
+          </div>
           <button className="primary" disabled={busy || !backend}>
             <ShieldCheck size={17} aria-hidden="true" />{text.signIn}
           </button>
@@ -450,6 +464,14 @@ export default function AdminDashboard({ routes, language }) {
       )}
       {snapshot && (
         <>
+          {signedIn && snapshot.account.role === 'admin' && <CitizenPasses routes={routes} language={language} passes={snapshot.citizenPasses}
+            issue={async (action, body) => {
+              const result = backend === 'supabase'
+                ? await invokeEdgeJson('admin-api',action,{method:'POST',accessToken:sessionToken,body})
+                : await nodeAdmin(action,{body});
+              if (action === 'citizen-pass') setRefresh(n => n + 1);
+              return result;
+            }} />}
           {snapshot.onboard && <section><h2>Onboard pilot records</h2>
             {snapshot.onboard.totals.map(row => <p key={row.route}>{row.route} · Fare debits ₹{row.fares} · Cash recharge credits ₹{row.credits}</p>)}
             {snapshot.onboard.faults.map(row => <p key={row.id}>{date.format(row.time)} · {row.route} · {row.detail} fault</p>)}

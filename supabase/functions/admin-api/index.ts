@@ -1,3 +1,6 @@
+import { passPayment } from '../_shared/passPayment.js';
+import { razorpayRequest } from '../_shared/razorpayRequest.ts';
+import { citizenPassInput, sameCitizenPass } from '../_shared/citizenPass.js';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const corsHeaders = {
@@ -298,9 +301,11 @@ Deno.serve(async (req: Request) => {
       }));
     }
 
+    const passes = role === 'admin' ? await supabaseAdmin.from('citizen_passes').select('id,holder,starts,ends,issuer,issued_at,payment,photo:applicant->>photo').order('issued_at',{ascending:false}).limit(20) : null;
     const totals = permissions.payments ? await supabaseAdmin.from('onboard_pilot_totals').select('*') : null;
     const faults = permissions.fleet ? await supabaseAdmin.from('onboard_pilot_events').select('id,route,detail,time').eq('type','fault').order('time',{ascending:false}).limit(20) : null;
     return json(200, {
+      ...(role === 'admin' && {citizenPasses:passes?.data ?? null}),
       onboard: totals?.error || faults?.error ? null : {totals: totals?.data || [], faults: faults?.data || []},
       account: { username, role },
       permissions,
@@ -330,6 +335,22 @@ Deno.serve(async (req: Request) => {
   const staff = await authenticateStaff(req, supabaseAdmin);
   if ('errorStatus' in staff) return json(staff.errorStatus, staff.errorBody);
 
+  if (action === 'citizen-pass' || action === 'pass-payment') {
+    if (staff.role !== 'admin') return json(403,{error:'forbidden'});
+    const pass = citizenPassInput(body,staff.username);
+    if (!pass) return json(400,{error:'invalidPass'});
+    const {data:previous,error:lookupError} = await supabaseAdmin.from('citizen_passes').select('*').eq('id',pass.id).maybeSingle();
+    if (lookupError) return json(503,{error:'passUnavailable'});
+    if (previous) return sameCitizenPass(previous,pass) ? json(200,{pass:previous}) : json(409,{error:'passConflict'});
+    const outcome = await passPayment(action,pass,body,(key: string) => Deno.env.get(key),razorpayRequest);
+    if (!outcome.payment) return json(outcome.status,outcome.body);
+    const {error} = await supabaseAdmin.from('citizen_passes').upsert({...pass,payment:outcome.payment},{onConflict:'id',ignoreDuplicates:true});
+    if (error) return json(503,{error:'passUnavailable'});
+    const {data:saved,error:readError} = await supabaseAdmin.from('citizen_passes').select('*').eq('id',pass.id).single();
+    if (readError || !saved) return json(503,{error:'passUnavailable'});
+    if (!sameCitizenPass(saved,pass)) return json(409,{error:'passConflict'});
+    return json(200,{pass:saved});
+  }
   if (action === 'onboard') {
     if (!staff.permissions.boarding) return json(403,{error:'forbidden'});
     const rows = body.events;

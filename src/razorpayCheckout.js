@@ -27,7 +27,7 @@ export async function openRazorpayCheckout(order, signal) {
       amount: order.amountPaise,
       currency: 'INR',
       name: 'Gramasetu',
-      description: order.purpose === 'card-recharge' ? (order.mode === 'razorpay-live' ? 'Card recharge' : 'Test card recharge') : order.mode === 'razorpay-live' ? 'Bus fare' : 'Test bus fare',
+      description: order.purpose === 'citizen-pass' ? (order.mode === 'razorpay-live' ? 'Citizen pass' : 'Test citizen pass') : order.purpose === 'card-recharge' ? (order.mode === 'razorpay-live' ? 'Card recharge' : 'Test card recharge') : order.mode === 'razorpay-live' ? 'Bus fare' : 'Test bus fare',
       config: {
         display: {
           blocks: {

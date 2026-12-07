@@ -1,9 +1,11 @@
+import { passPayment } from '../supabase/functions/_shared/passPayment.js';
+import { citizenPassInput, sameCitizenPass } from '../supabase/functions/_shared/citizenPass.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { checkoutMode, productionOverview } from './checkout.js';
-import { receiveEvents, onboardOverview } from './onboard.js';
+import { receiveEvents, onboardOverview, saveCitizenPass, findCitizenPass, recentCitizenPasses } from './onboard.js';
 import { guide } from './guide-data.js';
-import { recentTestOrders, testConfigured } from './razorpay.js';
+import { recentTestOrders, testConfigured, razorpayRequest } from './razorpay.js';
 import { readBody } from './http-body.js';
 import { createRateLimiter, getClientIp, isTrustedBrowserOrigin } from './security.js';
 
@@ -121,8 +123,8 @@ export async function handleAdmin(request, response, path) {
     sessionCookie(response, '', 0);
     return reply(response, 200, { signedIn: false });
   }
-  if (!['overview','session','onboard'].includes(action)) return reply(response, 404, { error: 'unknownEndpoint' });
-  if (request.method !== (action === 'onboard' ? 'POST' : 'GET')) return reply(response, 405, { error: 'method' });
+  if (!['overview','session','onboard','citizen-pass','pass-payment'].includes(action)) return reply(response, 404, { error: 'unknownEndpoint' });
+  if (request.method !== (['onboard','citizen-pass','pass-payment'].includes(action) ? 'POST' : 'GET')) return reply(response, 405, { error: 'method' });
   const currentAccounts = loadAccounts();
   if (!currentAccounts.size) return reply(response, 503, { error: 'adminUnavailable' });
   const key = sessionKey(request);
@@ -137,6 +139,21 @@ export async function handleAdmin(request, response, path) {
   const { username, role } = account;
   const permissions = rolePermissions[role];
 
+  if (action === 'citizen-pass' || action === 'pass-payment') {
+    if (role !== 'admin' || !isTrustedBrowserOrigin(request)) return reply(response,403,{error:'forbidden'});
+    if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return reply(response,415,{error:'contentType'});
+    let body;
+    try { body = JSON.parse(await readBody(request,160000)); } catch { return reply(response,400,{error:'invalidPass'}); }
+    const pass = citizenPassInput(body, username);
+    if (!pass) return reply(response,400,{error:'invalidPass'});
+    const previous = findCitizenPass(pass.id);
+    if (previous) return sameCitizenPass(previous,pass) ? reply(response,200,{pass:previous}) : reply(response,409,{error:'passConflict'});
+    const outcome = await passPayment(action,pass,body,key => process.env[key],(_key,_secret,path,payload) => razorpayRequest(path,payload));
+    if (!outcome.payment) return reply(response,outcome.status,outcome.body);
+    const saved = saveCitizenPass({...pass,payment:outcome.payment});
+    if (!sameCitizenPass(saved, pass)) return reply(response,409,{error:'passConflict'});
+    return reply(response,200,{pass:saved});
+  }
   if (action === 'onboard') {
     if (!permissions.boarding || !isTrustedBrowserOrigin(request)) return reply(response,403,{error:'forbidden'});
     return receiveEvents(request,response,reply);
@@ -170,6 +187,7 @@ export async function handleAdmin(request, response, path) {
 
   return reply(response, 200, {
     account: { username, role }, permissions, orders, metrics,
+    ...(role === 'admin' && {citizenPasses:recentCitizenPasses()}),
     onboard: onboardOverview(permissions),
     mode: checkoutMode,
     updatedAt: Date.now(),

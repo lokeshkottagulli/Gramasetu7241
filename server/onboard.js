@@ -5,6 +5,13 @@ let database;
 function store() {
   if (!database) {
     database = new DatabaseSync(process.env.ONBOARD_DATABASE || 'onboard-pilot.sqlite');
+    database.exec("CREATE TABLE IF NOT EXISTS citizen_passes(id TEXT PRIMARY KEY, holder TEXT NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL, issuer TEXT NOT NULL, issued_at TEXT NOT NULL)");
+    if (!database.prepare('PRAGMA table_info(citizen_passes)').all().some(column => column.name === 'applicant')) {
+      database.exec('ALTER TABLE citizen_passes ADD COLUMN applicant TEXT');
+    }
+    if (!database.prepare('PRAGMA table_info(citizen_passes)').all().some(column => column.name === 'payment')) {
+      database.exec('ALTER TABLE citizen_passes ADD COLUMN payment TEXT');
+    }
     database.exec('CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, route TEXT, type TEXT, amount INTEGER, detail TEXT, time INTEGER)');
   }
   return database;
@@ -33,4 +40,20 @@ export function onboardOverview(permissions) {
     totals: permissions.payments ? db.prepare("SELECT route, SUM(CASE WHEN type='ride' THEN amount ELSE 0 END) AS fares, SUM(CASE WHEN type='recharge' THEN amount ELSE 0 END) AS credits FROM events GROUP BY route").all() : [],
     faults: permissions.fleet ? db.prepare("SELECT id,route,detail,time FROM events WHERE type='fault' ORDER BY time DESC LIMIT 20").all() : [],
   };
+}
+
+export function findCitizenPass(id) {
+  const row = store().prepare('SELECT * FROM citizen_passes WHERE id = ?').get(id);
+  return row && {...row, payment:JSON.parse(row.payment || 'null'), applicant:JSON.parse(row.applicant || 'null')};
+}
+
+export function saveCitizenPass(pass) {
+  const db = store();
+  db.prepare('INSERT INTO citizen_passes(id,holder,starts,ends,issuer,issued_at,applicant,payment) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
+    .run(pass.id, pass.holder, pass.starts, pass.ends, pass.issuer, new Date().toISOString(), JSON.stringify(pass.applicant), JSON.stringify(pass.payment ?? null));
+  return findCitizenPass(pass.id);
+}
+
+export function recentCitizenPasses() {
+  return store().prepare("SELECT id,holder,starts,ends,issuer,issued_at,payment,json_extract(applicant,'$.photo') AS photo FROM citizen_passes ORDER BY issued_at DESC LIMIT 20").all().map(row => ({...row,payment:JSON.parse(row.payment || 'null')}));
 }

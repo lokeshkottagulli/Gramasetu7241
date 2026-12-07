@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { nearestStop } from './boarding.js';
-import QRCode from 'qrcode';
+import PaymentCode from './PaymentCode.jsx';
 import { checkoutCopy } from './checkoutCopy.js';
 import { translations } from './translations.js';
 import { openRazorpayCheckout, testCheckoutFragment } from './razorpayCheckout.js';
@@ -107,20 +107,6 @@ function requestIdFor(trip) {
     sessionStorage.setItem(checkoutRequestKey, JSON.stringify({ trip, requestId }));
   } catch { /* Storage can be unavailable. */ }
   return requestId;
-}
-
-function PaymentCode({ value, label, error }) {
-  const [image, setImage] = useState('');
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    QRCode.toDataURL(value, { width: 488, errorCorrectionLevel: 'M' })
-      .then(url => { if (active) setImage(url); })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [value]);
-  if (failed) return <p role="alert">{error}</p>;
-  return image ? <img className="checkout-qr" src={image} width="244" height="244" alt={label} /> : null;
 }
 
 export default function FareCheckout({ routes, stopCoords, initialTrip, language }) {
