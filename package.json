@@ -1,0 +1,34 @@
+{
+  "name": "smartbus-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.19.0",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "node server/vite.js",
+    "build": "vite build",
+    "build:turbo": "turbo run build",
+    "preview": "node server/vite.js --preview",
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "@ai-sdk/groq": "^4.0.88",
+    "@ai-sdk/react": "^4.0.188",
+    "@supabase/supabase-js": "^2.119.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "ai": "^7.0.183",
+    "lucide-react": "^0.468.0",
+    "maplibre-gl": "^6.19.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^8.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13"
+  }
+}

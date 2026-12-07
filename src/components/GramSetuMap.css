@@ -1,0 +1,197 @@
+.gramasetu-map-section {
+  font-family: "Inter", Arial, sans-serif;
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+  color: #172c23;
+  overflow: hidden;
+}
+
+.gramasetu-map-section .map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 24px;
+}
+
+.gramasetu-map-section .map-tag {
+  color: #16a34a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.gramasetu-map-section .map-header h2 {
+  font-size: 32px;
+  margin: 10px 0;
+  font-weight: 800;
+}
+
+.gramasetu-map-section .map-header p {
+  color: #64748b;
+  margin: 0;
+}
+
+.gramasetu-map-section .live-status {
+  background: #dcfce7;
+  color: #15803d;
+  padding: 10px 15px;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.gramasetu-map-section .route-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.gramasetu-map-section .route-filters button {
+  border: 1px solid var(--route-color);
+  background: white;
+  color: var(--route-color);
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.gramasetu-map-section .route-filters button.active,
+.gramasetu-map-section .route-filters button:hover {
+  background: var(--route-color);
+  color: white;
+  transform: translateY(-2px);
+}
+
+.gramasetu-map-section .route-filters button:focus-visible {
+  outline: 2px solid #14532d;
+  outline-offset: 2px;
+}
+
+.gramasetu-map-section .gramasetu-map {
+  width: 100%;
+  height: 480px;
+  border-radius: 18px;
+  z-index: 1;
+}
+
+.gramasetu-map-section .gramasetu-stop-marker {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #166534;
+  border-radius: 50%;
+  background: white;
+}
+
+.gramasetu-map-section .gramasetu-bus-marker > span {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #15803d;
+  border: 3px solid white;
+  border-radius: 50%;
+  font-size: 23px;
+  box-shadow: 0 0 0 6px #16a34a33;
+  animation: busPulse 2s infinite;
+}
+
+@keyframes busPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px #16a34a55;
+  }
+
+  50% {
+    box-shadow: 0 0 0 12px #16a34a10;
+  }
+}
+
+.gramasetu-map-section .map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 20px;
+  margin-top: 18px;
+  background: #f0fdf4;
+  border-radius: 16px;
+}
+
+.gramasetu-map-section .bus-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.gramasetu-map-section .bus-symbol {
+  font-size: 30px;
+  padding: 12px;
+  background: #dcfce7;
+  border-radius: 12px;
+}
+
+.gramasetu-map-section .bus-info h3 {
+  font-size: 17px;
+  margin: 0 0 8px;
+}
+
+.gramasetu-map-section .bus-info p {
+  color: #16a34a;
+  font-size: 13px;
+  margin: 0;
+}
+
+.gramasetu-map-section .fare-box {
+  text-align: right;
+}
+
+.gramasetu-map-section .fare-box small {
+  color: #64748b;
+}
+
+.gramasetu-map-section .fare-box strong {
+  display: block;
+  color: #15803d;
+  margin: 5px 0;
+  font-size: 28px;
+}
+
+.gramasetu-map-section .map-disclaimer {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+  .gramasetu-map-section {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .gramasetu-map-section .gramasetu-map {
+    height: 400px;
+  }
+
+  .gramasetu-map-section .map-header h2 {
+    font-size: 24px;
+  }
+
+  .gramasetu-map-section .route-filters button {
+    flex: 1 1 100%;
+    padding: 14px;
+  }
+
+  .gramasetu-map-section .bus-info h3 {
+    font-size: 14px;
+  }
+}

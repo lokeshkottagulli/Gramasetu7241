@@ -1,0 +1,411 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+};
+
+const rolePermissions: Record<string, { payments: boolean; boarding: boolean; fleet: boolean }> = {
+  admin: { payments: true, boarding: true, fleet: true },
+  finance: { payments: true, boarding: false, fleet: false },
+  operations: { payments: false, boarding: true, fleet: true },
+};
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function getPublishableKey(): string {
+  let pubKey = '';
+  try {
+    const parsed = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}');
+    pubKey = parsed?.default ?? '';
+  } catch {
+    pubKey = '';
+  }
+  return pubKey || (Deno.env.get('SUPABASE_ANON_KEY') ?? '');
+}
+
+function getAdminClient() {
+  const url = Deno.env.get('SUPABASE_URL') ?? '';
+  let secretKey = '';
+  try {
+    const parsed = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    secretKey = parsed?.default ?? '';
+  } catch {
+    secretKey = '';
+  }
+  secretKey = secretKey || (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+  if (!url || !secretKey) {
+    throw new Error('Missing Supabase backend credentials');
+  }
+  return createClient(url, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function actionFromUrl(reqUrl: string): string {
+  const { pathname } = new URL(reqUrl);
+  const idx = pathname.indexOf('/admin-api');
+  if (idx === -1) return '';
+  return pathname.slice(idx + '/admin-api'.length).replace(/^\/+/, '');
+}
+
+async function resolveStaffRole(
+  supabaseAdmin: ReturnType<typeof createClient>,
+  user: { id: string; email?: string; app_metadata?: Record<string, unknown> },
+) {
+  const { data: staffProfile } = await supabaseAdmin
+    .from('staff_profiles')
+    .select('username, role')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  const appRole = typeof user.app_metadata?.role === 'string' && Object.hasOwn(rolePermissions, user.app_metadata.role)
+    ? user.app_metadata.role
+    : null;
+  const role = staffProfile?.role ?? appRole;
+  return {
+    role: role && Object.hasOwn(rolePermissions, role) ? role : null,
+    username: staffProfile?.username ?? user.email ?? 'staff',
+  };
+}
+
+async function authenticateStaff(req: Request, supabaseAdmin: ReturnType<typeof createClient>) {
+  const authHeader = req.headers.get('authorization') ?? '';
+  if (!authHeader.toLowerCase().startsWith('bearer ')) {
+    return { errorStatus: 401, errorBody: { error: 'unauthorized' } };
+  }
+  const token = authHeader.slice(7).trim();
+  if (!token || token.startsWith('sb_publishable_') || token.startsWith('sb_secret_')) {
+    return { errorStatus: 401, errorBody: { error: 'unauthorized' } };
+  }
+
+  const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token);
+  if (userErr || !userData.user) {
+    return { errorStatus: 401, errorBody: { error: 'unauthorized' } };
+  }
+
+  const user = userData.user;
+  const { role, username } = await resolveStaffRole(supabaseAdmin, user);
+  if (!role) {
+    const { count } = await supabaseAdmin.from('staff_profiles').select('*', { count: 'exact', head: true });
+    return {
+      errorStatus: 403,
+      errorBody: {
+        error: 'notStaff',
+        userId: user.id,
+        hasStaffAccounts: Boolean(count && count > 0),
+      },
+    };
+  }
+
+  return {
+    user,
+    role,
+    username,
+    permissions: rolePermissions[role],
+  };
+}
+
+async function handleLogin(supabaseAdmin: ReturnType<typeof createClient>, body: Record<string, unknown>) {
+  const rawIdentifier = typeof body.username === 'string' ? body.username.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!rawIdentifier || rawIdentifier.length > 120 || !password || password.length > 256) {
+    return json(401, { error: 'unauthorized' });
+  }
+
+  let email = '';
+  if (rawIdentifier.includes('@')) {
+    email = rawIdentifier.toLowerCase();
+  } else {
+    const { data: profiles } = await supabaseAdmin
+      .from('staff_profiles')
+      .select('user_id, username')
+      .limit(100);
+    const match = (profiles ?? []).find(p => p.username.toLowerCase() === rawIdentifier.toLowerCase());
+    if (match) {
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(match.user_id);
+      email = authUser?.user?.email ?? '';
+    }
+  }
+
+  if (!email) {
+    return json(401, { error: 'unauthorized' });
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const pubKey = getPublishableKey();
+  const tokenRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      apikey: pubKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!tokenRes.ok) {
+    if (tokenRes.status === 429) return json(429, { error: 'tooManyAttempts' });
+    return json(401, { error: 'unauthorized' });
+  }
+
+  const sessionData = await tokenRes.json() as {
+    access_token?: string;
+    refresh_token?: string;
+    user?: { id: string; email?: string; app_metadata?: Record<string, unknown> };
+  };
+  if (!sessionData?.access_token || !sessionData?.refresh_token || !sessionData?.user) {
+    return json(401, { error: 'unauthorized' });
+  }
+
+  const { role } = await resolveStaffRole(supabaseAdmin, sessionData.user);
+  if (!role) {
+    const { count } = await supabaseAdmin.from('staff_profiles').select('*', { count: 'exact', head: true });
+    return json(403, {
+      error: 'notStaff',
+      userId: sessionData.user.id,
+      hasStaffAccounts: Boolean(count && count > 0),
+    });
+  }
+
+  return json(200, {
+    session: {
+      access_token: sessionData.access_token,
+      refresh_token: sessionData.refresh_token,
+    },
+  });
+}
+
+function computeBoardingState(row: Record<string, unknown>, nowMs: number): string | null {
+  if (row.boarded_at) return 'boarded';
+  if (row.refunded_at || row.payment_status === 'refunded') return 'revoked';
+  if (row.boarding_token) {
+    const exp = row.expires_at ? Date.parse(String(row.expires_at)) : null;
+    if (exp !== null && exp <= nowMs) return 'expired';
+    return 'ready';
+  }
+  return null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  const supabaseAdmin = getAdminClient();
+  const action = actionFromUrl(req.url);
+
+  if (action === 'overview') {
+    if (req.method !== 'GET') return json(405, { error: 'method' });
+    const staff = await authenticateStaff(req, supabaseAdmin);
+    if ('errorStatus' in staff) return json(staff.errorStatus, staff.errorBody);
+
+    const { permissions, role, username } = staff;
+    const nowMs = Date.now();
+
+    let orderQuery = supabaseAdmin
+      .from('fare_orders')
+      .select('reference, route_id, boarding_stop, destination_stop, passengers, amount_paise, payment_status, boarding_token, paid_at, expires_at, failed_at, refunded_at, boarded_at, updated_at, created_at')
+      .order('updated_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(200);
+
+    if (!permissions.payments) {
+      orderQuery = orderQuery.not('boarding_token', 'is', null);
+    }
+
+    const { data: rawOrders, error: ordersError } = await orderQuery;
+    if (ordersError) return json(502, { error: 'adminDataUnavailable' });
+
+    const allRows = rawOrders ?? [];
+    const metrics: Record<string, number> = {};
+    if (permissions.payments) {
+      metrics.orders = allRows.length;
+      metrics.paid = 0;
+      metrics.pending = 0;
+      metrics.failed = 0;
+      metrics.refunded = 0;
+      metrics.capturedPaise = 0;
+    }
+    if (permissions.boarding) {
+      metrics.ready = 0;
+      metrics.boarded = 0;
+    }
+
+    const orders = allRows.slice(0, 50).map(row => {
+      const boarding = computeBoardingState(row, nowMs);
+      const boardingUpdatedAt = Math.max(
+        row.paid_at ? Date.parse(row.paid_at) : 0,
+        row.refunded_at ? Date.parse(row.refunded_at) : 0,
+        row.boarded_at ? Date.parse(row.boarded_at) : 0,
+      ) || Date.parse(row.updated_at);
+
+      return {
+        reference: row.reference,
+        routeId: row.route_id,
+        from: row.boarding_stop,
+        to: row.destination_stop,
+        passengers: row.passengers,
+        updatedAt: permissions.payments ? Date.parse(row.updated_at) : boardingUpdatedAt,
+        ...(permissions.payments ? { amountPaise: row.amount_paise, payment: row.payment_status } : {}),
+        ...(permissions.boarding ? { boarding } : {}),
+      };
+    });
+
+    for (const row of allRows) {
+      if (permissions.payments) {
+        if (row.payment_status === 'paid') {
+          metrics.paid++;
+          metrics.capturedPaise += row.amount_paise ?? 0;
+        } else if (row.payment_status === 'pending') {
+          metrics.pending++;
+        } else if (row.payment_status === 'failed') {
+          metrics.failed++;
+        } else if (row.payment_status === 'refunded') {
+          metrics.refunded++;
+        }
+      }
+      if (permissions.boarding) {
+        const boarding = computeBoardingState(row, nowMs);
+        if (boarding === 'boarded') metrics.boarded++;
+        else if (boarding === 'ready') metrics.ready++;
+      }
+    }
+
+    let fleet: Array<Record<string, unknown>> = [];
+    if (permissions.fleet) {
+      const { data: buses } = await supabaseAdmin
+        .from('fleet_buses')
+        .select('id, vehicle_number, driver_name, seat_capacity, passengers, route_id, status')
+        .order('id', { ascending: true });
+      fleet = (buses ?? []).map(bus => ({
+        id: bus.id,
+        vehicleNumber: bus.vehicle_number,
+        driverName: bus.driver_name,
+        seatCapacity: bus.seat_capacity,
+        passengers: bus.passengers,
+        routeId: bus.route_id,
+        status: bus.status,
+      }));
+    }
+
+    const totals = permissions.payments ? await supabaseAdmin.from('onboard_pilot_totals').select('*') : null;
+    const faults = permissions.fleet ? await supabaseAdmin.from('onboard_pilot_events').select('id,route,detail,time').eq('type','fault').order('time',{ascending:false}).limit(20) : null;
+    return json(200, {
+      onboard: totals?.error || faults?.error ? null : {totals: totals?.data || [], faults: faults?.data || []},
+      account: { username, role },
+      permissions,
+      orders,
+      metrics,
+      mode: 'supabase',
+      updatedAt: nowMs,
+      fleet,
+    });
+  }
+
+  if (req.method !== 'POST') return json(405, { error: 'method' });
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(await req.text());
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid');
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json(400, { error: 'invalidRequest' });
+  }
+
+  if (action === 'login') {
+    return handleLogin(supabaseAdmin, body);
+  }
+
+  const staff = await authenticateStaff(req, supabaseAdmin);
+  if ('errorStatus' in staff) return json(staff.errorStatus, staff.errorBody);
+
+  if (action === 'onboard') {
+    if (!staff.permissions.boarding) return json(403,{error:'forbidden'});
+    const rows = body.events;
+    if (!Array.isArray(rows) || rows.length > 30 || rows.some(r => !r || !/^[a-f0-9-]{36}$/.test(r.id) ||
+      typeof r.route !== 'string' || r.route.length > 80 || !['ride','recharge','pass','fault'].includes(r.type) ||
+      !Number.isSafeInteger(r.amount) || r.amount < 0 || !Number.isSafeInteger(r.time) ||
+      (r.detail != null && (typeof r.detail !== 'string' || r.detail.length > 80)))) return json(400,{error:'invalidBatch'});
+    const events = rows.map(({id, route, type, amount, detail, time}) => ({id, route, type, amount, detail: detail || '', time}));
+    const {error} = await supabaseAdmin.from('onboard_pilot_events').upsert(events,{onConflict:'id',ignoreDuplicates:true});
+    return error ? json(503,{error:'syncUnavailable'}) : json(200,{saved:true});
+  }
+  if (action === 'redeem') {
+    if (!staff.permissions.boarding) return json(403, { error: 'forbidden' });
+    const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
+    if (!/^GR[a-f0-9]{24}$/.test(reference)) return json(400, { error: 'invalidReference' });
+
+    const nowIso = new Date().toISOString();
+    const { data: updated, error } = await supabaseAdmin
+      .from('fare_orders')
+      .update({ boarded_at: nowIso })
+      .eq('reference', reference)
+      .eq('payment_status', 'paid')
+      .is('refunded_at', null)
+      .is('boarded_at', null)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .select('reference')
+      .maybeSingle();
+    if (error || !updated) return json(409, { error: 'ticketUnavailable' });
+    return json(200, { boarded: true, reference: updated.reference });
+  }
+
+  if (action === 'fleet') {
+    if (!staff.permissions.fleet) return json(403, { error: 'forbidden' });
+    const id = typeof body.id === 'string' ? body.id.trim() : '';
+    if (!id) return json(400, { error: 'invalidBus' });
+
+    const { data: existing } = await supabaseAdmin
+      .from('fleet_buses')
+      .select('id, seat_capacity')
+      .eq('id', id)
+      .maybeSingle();
+    if (!existing) return json(404, { error: 'busNotFound' });
+
+    const patch: Record<string, unknown> = {};
+    if (body.passengers !== undefined) {
+      const pax = Number(body.passengers);
+      if (!Number.isInteger(pax) || pax < 0 || pax > existing.seat_capacity) {
+        return json(400, { error: 'invalidPassengers' });
+      }
+      patch.passengers = pax;
+    }
+    if (typeof body.status === 'string') {
+      if (!['active', 'maintenance', 'inactive'].includes(body.status)) {
+        return json(400, { error: 'invalidStatus' });
+      }
+      patch.status = body.status;
+    }
+    if (Object.keys(patch).length === 0) return json(400, { error: 'emptyUpdate' });
+
+    const { data: updated, error } = await supabaseAdmin
+      .from('fleet_buses')
+      .update(patch)
+      .eq('id', id)
+      .select('id, vehicle_number, seat_capacity, passengers, status')
+      .single();
+    if (error || !updated) return json(502, { error: 'adminDataUnavailable' });
+    return json(200, {
+      bus: {
+        id: updated.id,
+        vehicleNumber: updated.vehicle_number,
+        seatCapacity: updated.seat_capacity,
+        passengers: updated.passengers,
+        status: updated.status,
+      },
+    });
+  }
+
+  return json(404, { error: 'unknownEndpoint' });
+});

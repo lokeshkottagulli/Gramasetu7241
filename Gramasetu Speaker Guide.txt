@@ -1,0 +1,33 @@
+GRAMASETU | 7-minute project presentation
+
+Allow about five minutes for the slides and two minutes for the demo. Keep slide 10 for questions. Open http://127.0.0.1:5173/ before presenting.
+
+1. Gramasetu
+Good morning. Imagine you are at Paderu RTC Complex and need to reach Minumuluru. Which route passes your stop? What might it cost? Today I will use that journey to show how Gramasetu helps a passenger decide what to do next.
+
+2. At the bus stop
+A passenger may know the name of their village but have no idea which route code to look for. Our starting point was that everyday question. Gramasetu lets the passenger start with two familiar place names and then inspect the matching service.
+
+3. One journey through Paderu
+For our example, I enter Paderu RTC Complex as the starting point and Minumuluru as the destination. I open the route and trace the stops aloud. This lets the passenger recognize a familiar landmark before boarding.
+
+4. Reading the journey
+Now the passenger has found a route. The timings page gives an example departure to discuss. On the map I can focus on the route and see how a moving bus would appear. The positions and occupancy are simulated, and the operator should confirm current service.
+
+5. From fare to boarding
+I can show the fare screen and explain the next step. In the live Razorpay flow the server checks the captured amount and order before issuing a ticket. A staff scanner integration can redeem the QR once for the party. Today we can demonstrate the passenger journey without making a real purchase.
+
+6. How the app fits together
+Follow one action through the system. Selecting a route changes the stops the React interface displays. Starting checkout sends a request to the backend. Payment verification and ticket issuance belong on that backend, so a success message in a browser alone cannot create a valid ticket.
+
+7. What staff can see
+A finance colleague and a dispatcher need different answers. One asks whether a fare was captured. The other asks how many passengers a ticket covers. Role-based views support these different jobs. The demo fleet remains simulated.
+
+8. Live walkthrough
+Allow about two minutes here. Open the local app before beginning. If the map tiles do not load, use the ordered stop list to finish the route explanation. If staff sign-in is unavailable, use the previous slide to explain the dashboard. End the demonstration at fare review unless a test checkout is already configured.
+
+9. What it would take to go live
+We can demonstrate the journey from a stop name to a fare screen today. For a field pilot I would first ask passengers to find Minumuluru without coaching, then record where they hesitate in English and Telugu. I would also compare the displayed service with operator records. Thank you. I am happy to take questions.
+
+10. Audience questions
+If asked about internet access, explain that the map uses external vector tiles and checkout needs its backend. If asked how you would measure impact, propose timing how long passengers take to find the right route and counting successful searches. Present these as pilot measures, not results already collected.
