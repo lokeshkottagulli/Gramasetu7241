@@ -2888,3 +2888,5 @@ footer {
     print-color-adjust:exact; -webkit-print-color-adjust:exact;
   }
 }
+.contact-otp { display: grid; gap: .5rem; align-content: start; }
+.contact-otp > button { justify-self: start; }

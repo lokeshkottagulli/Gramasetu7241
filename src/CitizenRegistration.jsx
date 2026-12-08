@@ -1,4 +1,5 @@
 ﻿import React, {useEffect, useRef, useState} from 'react';
+import ContactOtp from './ContactOtp.jsx';
 import {UserRound} from 'lucide-react';
 
 const words = {
@@ -21,6 +22,7 @@ async function portrait(file) {
 
 export default function CitizenRegistration({language, routes, today, photo, setPhoto, children}) {
   const t=words[language];
+  const [channel,setChannel]=useState('mobile');
   const [district,setDistrict]=useState('');
   const [error,setError]=useState(false);
   const sequence=useRef(0), upload=useRef(null), camera=useRef(null);
@@ -54,7 +56,13 @@ export default function CitizenRegistration({language, routes, today, photo, set
     </fieldset>
     <fieldset className="registration-group full-row">
       <legend>{t.proofs}</legend>{children}
-      <label>{t.mobile} *<span className="registration-phone"><span>+91</span><input type="tel" name="mobile" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength={10} required /></span></label>
+      <label>{language === "te" ? "ధృవీకరణ విధానం" : "Verification method"}
+        <select name="contactMethod" value={channel} onChange={event=>setChannel(event.target.value)}>
+          <option value="mobile">{language === "te" ? "మొబైల్ (SMS)" : "Mobile (SMS)"}</option>
+          <option value="email">{language === "te" ? "ఇమెయిల్" : "Email"}</option>
+        </select>
+      </label>
+      <ContactOtp key={channel} channel={channel} language={language}/>
     </fieldset>
     <fieldset className="registration-group full-row">
       <legend>{t.residence}</legend>

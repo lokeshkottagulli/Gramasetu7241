@@ -17,7 +17,9 @@
   "dependencies": {
     "@ai-sdk/groq": "^4.0.88",
     "@ai-sdk/react": "^4.0.188",
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/server": "^1.10.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "@vitejs/plugin-react": "^6.3.0",
     "ai": "^7.0.183",
     "lucide-react": "^0.468.0",

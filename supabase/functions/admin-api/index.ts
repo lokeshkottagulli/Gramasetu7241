@@ -1,3 +1,4 @@
+import { verifiedContacts } from '../_shared/verifiedContacts.js';
 import { passPayment } from '../_shared/passPayment.js';
 import { razorpayRequest } from '../_shared/razorpayRequest.ts';
 import { citizenPassInput, sameCitizenPass } from '../_shared/citizenPass.js';
@@ -342,6 +343,7 @@ Deno.serve(async (req: Request) => {
     const {data:previous,error:lookupError} = await supabaseAdmin.from('citizen_passes').select('*').eq('id',pass.id).maybeSingle();
     if (lookupError) return json(503,{error:'passUnavailable'});
     if (previous) return sameCitizenPass(previous,pass) ? json(200,{pass:previous}) : json(409,{error:'passConflict'});
+    if (!await verifiedContacts(supabaseAdmin.auth,pass.applicant,body.proofs)) return json(403,{error:'verifyContacts'});
     const outcome = await passPayment(action,pass,body,(key: string) => Deno.env.get(key),razorpayRequest);
     if (!outcome.payment) return json(outcome.status,outcome.body);
     const {error} = await supabaseAdmin.from('citizen_passes').upsert({...pass,payment:outcome.payment},{onConflict:'id',ignoreDuplicates:true});

@@ -4,11 +4,11 @@ import CitizenRegistration from './CitizenRegistration.jsx';
 ﻿import React, { useState } from 'react';
 
 const copy = {
-  en: {fee:'Pass fee (₹)', pay:'Collect payment and issue pass', receipt:'Payment receipt', test:'Test payment', paid:'Paid', qr:'Payment receipt QR code', qrError:'Could not display the receipt QR code.', passAmount:'Enter a fee between ₹1 and ₹100,000.', paymentPending:'Payment has not been confirmed. Retry with the same details to check again.', paymentMismatch:'The payment order does not match this application.', paymentUnavailable:'Razorpay is unavailable. Check the payment settings or retry with the same details.', photoRequired:'Upload or capture a JPEG photo before issuing the pass.',invalidPass:'Check the applicant details, mobile number, photo and dates.',
+  en: {verifyContacts:'Verify the selected contact before payment.',fee:'Pass fee (₹)', pay:'Collect payment and issue pass', receipt:'Payment receipt', test:'Test payment', paid:'Paid', qr:'Payment receipt QR code', qrError:'Could not display the receipt QR code.', passAmount:'Enter a fee between ₹1 and ₹100,000.', paymentPending:'Payment has not been confirmed. Retry with the same details to check again.', paymentMismatch:'The payment order does not match this application.', paymentUnavailable:'Razorpay is unavailable. Check the payment settings or retry with the same details.', photoRequired:'Upload or capture a JPEG photo before issuing the pass.',invalidPass:'Check the applicant details, mobile number, photo and dates.',
     title:'Citizen passes', name:'Citizen name', from:'Valid from', to:'Valid through', issue:'Issue citizen pass',
     recent:'Recent passes', view:'View pass', print:'Print or save pass', reference:'Pass number', issuer:'Issued by',
     failed:'Pass issuance could not be confirmed. Retry with the same details.', unavailable:'The pass register is unavailable.', pass:'Citizen travel pass'},
-  te: {fee:'పాస్ రుసుము (₹)', pay:'చెల్లింపు తీసుకుని పాస్ జారీ చేయండి', receipt:'చెల్లింపు రసీదు', test:'పరీక్ష చెల్లింపు', paid:'చెల్లించారు', qr:'చెల్లింపు రసీదు QR కోడ్', qrError:'రసీదు QR కోడ్ చూపలేకపోయాం.', passAmount:'₹1 నుంచి ₹100,000 మధ్య రుసుము ఇవ్వండి.', paymentPending:'చెల్లింపు ఇంకా నిర్ధారించబడలేదు. అవే వివరాలతో మళ్లీ ప్రయత్నించండి.', paymentMismatch:'చెల్లింపు ఆర్డర్ ఈ దరఖాస్తుకు సరిపోలలేదు.', paymentUnavailable:'Razorpay అందుబాటులో లేదు. అవే వివరాలతో మళ్లీ ప్రయత్నించండి.', photoRequired:'పాస్ జారీ చేసే ముందు JPEG ఫోటోను ఎంచుకోండి.',invalidPass:'దరఖాస్తుదారు వివరాలు, మొబైల్ నంబర్, ఫోటో మరియు తేదీలను తనిఖీ చేయండి.',
+  te: {verifyContacts:'చెల్లింపుకు ముందు ఎంచుకున్న మొబైల్ నంబర్ లేదా ఇమెయిల్‌ను ధృవీకరించండి.',fee:'పాస్ రుసుము (₹)', pay:'చెల్లింపు తీసుకుని పాస్ జారీ చేయండి', receipt:'చెల్లింపు రసీదు', test:'పరీక్ష చెల్లింపు', paid:'చెల్లించారు', qr:'చెల్లింపు రసీదు QR కోడ్', qrError:'రసీదు QR కోడ్ చూపలేకపోయాం.', passAmount:'₹1 నుంచి ₹100,000 మధ్య రుసుము ఇవ్వండి.', paymentPending:'చెల్లింపు ఇంకా నిర్ధారించబడలేదు. అవే వివరాలతో మళ్లీ ప్రయత్నించండి.', paymentMismatch:'చెల్లింపు ఆర్డర్ ఈ దరఖాస్తుకు సరిపోలలేదు.', paymentUnavailable:'Razorpay అందుబాటులో లేదు. అవే వివరాలతో మళ్లీ ప్రయత్నించండి.', photoRequired:'పాస్ జారీ చేసే ముందు JPEG ఫోటోను ఎంచుకోండి.',invalidPass:'దరఖాస్తుదారు వివరాలు, మొబైల్ నంబర్, ఫోటో మరియు తేదీలను తనిఖీ చేయండి.',
     title:'పౌరుల ప్రయాణ పాస్‌లు', name:'పౌరుని పేరు', from:'ప్రారంభ తేదీ', to:'చివరి తేదీ', issue:'పాస్ జారీ చేయండి',
     recent:'ఇటీవల జారీ చేసిన పాస్‌లు', view:'పాస్ చూడండి', print:'పాస్ ముద్రించండి లేదా సేవ్ చేయండి', reference:'పాస్ నంబర్', issuer:'జారీ చేసినవారు',
     failed:'పాస్ జారీని నిర్ధారించలేకపోయాం. అవే వివరాలతో మళ్లీ ప్రయత్నించండి.', unavailable:'పాస్‌ల రిజిస్టర్ అందుబాటులో లేదు.', pass:'పౌర ప్రయాణ పాస్'},
@@ -31,9 +31,12 @@ export default function CitizenPasses({language, passes, issue, routes}) {
     const form = event.currentTarget;
     const data = new FormData(form);
     if (!photo) { setFailure('photoRequired'); return; }
+    const channel = data.get('contactMethod');
+    const proofs = {[channel]:data.get(channel+'Proof')};
+    if (!proofs[channel]) { setFailure('verifyContacts'); return; }
     const details = {
       holder:data.get('holder').trim(),starts,ends:data.get('ends'),
-      applicant:{...Object.fromEntries(['guardian','gender','birthDate','mobile','district','mandal','address'].map(key=>[key,data.get(key)])),
+      applicant:{...Object.fromEntries(['guardian','gender','birthDate',channel,'district','mandal','address'].map(key=>[key,data.get(key)])),
         employeeChild:data.has('employeeChild'),photo}
     };
     if (!details.holder) { form.elements.holder.focus(); return; }
@@ -44,7 +47,7 @@ export default function CitizenPasses({language, passes, issue, routes}) {
       const draftKey = 'pass-payment-' + Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
       const id = sessionStorage.getItem(draftKey) || crypto.randomUUID();
       sessionStorage.setItem(draftKey,id);
-      const payload = {...details,id,amountPaise};
+      const payload = {...details,id,amountPaise,proofs};
       const order = await issue('pass-payment',payload);
       let result = order;
       if (!order.pass) {

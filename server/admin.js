@@ -1,3 +1,5 @@
+import { verifiedContacts } from '../supabase/functions/_shared/verifiedContacts.js';
+import { createServerSupabaseClient } from './supabase.js';
 import { passPayment } from '../supabase/functions/_shared/passPayment.js';
 import { citizenPassInput, sameCitizenPass } from '../supabase/functions/_shared/citizenPass.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -148,6 +150,7 @@ export async function handleAdmin(request, response, path) {
     if (!pass) return reply(response,400,{error:'invalidPass'});
     const previous = findCitizenPass(pass.id);
     if (previous) return sameCitizenPass(previous,pass) ? reply(response,200,{pass:previous}) : reply(response,409,{error:'passConflict'});
+    if (!await verifiedContacts(createServerSupabaseClient()?.auth,pass.applicant,body.proofs)) return reply(response,403,{error:'verifyContacts'});
     const outcome = await passPayment(action,pass,body,key => process.env[key],(_key,_secret,path,payload) => razorpayRequest(path,payload));
     if (!outcome.payment) return reply(response,outcome.status,outcome.body);
     const saved = saveCitizenPass({...pass,payment:outcome.payment});
