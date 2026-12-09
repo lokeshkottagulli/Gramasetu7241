@@ -131,13 +131,16 @@ async function handleLogin(supabaseAdmin: ReturnType<typeof createClient>, body:
   if (rawIdentifier.includes('@')) {
     email = rawIdentifier.toLowerCase();
   } else {
-    const { data: profiles } = await supabaseAdmin
+    if (!/^[a-zA-Z0-9._-]{1,50}$/.test(rawIdentifier)) return json(401, { error: 'unauthorized' });
+    const { data: profiles, error } = await supabaseAdmin
       .from('staff_profiles')
       .select('user_id, username')
-      .limit(100);
-    const match = (profiles ?? []).find(p => p.username.toLowerCase() === rawIdentifier.toLowerCase());
+      .ilike('username', rawIdentifier.replaceAll('_', '\\_'));
+    if (error) return json(503, { error: 'adminUnavailable' });
+    const match = profiles?.find(p => p.username === rawIdentifier) ?? (profiles?.length === 1 ? profiles[0] : null);
     if (match) {
-      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(match.user_id);
+      const { data: authUser, error: userError } = await supabaseAdmin.auth.admin.getUserById(match.user_id);
+      if (userError) return json(503, { error: 'adminUnavailable' });
       email = authUser?.user?.email ?? '';
     }
   }
@@ -159,7 +162,11 @@ async function handleLogin(supabaseAdmin: ReturnType<typeof createClient>, body:
 
   if (!tokenRes.ok) {
     if (tokenRes.status === 429) return json(429, { error: 'tooManyAttempts' });
-    return json(401, { error: 'unauthorized' });
+    const reason = await tokenRes.json().catch(() => ({}));
+    if (reason.error_code === 'invalid_credentials' || reason.error === 'invalid_grant') {
+      return json(401, { error: 'unauthorized' });
+    }
+    return json(503, { error: 'adminUnavailable' });
   }
 
   const sessionData = await tokenRes.json() as {
@@ -168,7 +175,7 @@ async function handleLogin(supabaseAdmin: ReturnType<typeof createClient>, body:
     user?: { id: string; email?: string; app_metadata?: Record<string, unknown> };
   };
   if (!sessionData?.access_token || !sessionData?.refresh_token || !sessionData?.user) {
-    return json(401, { error: 'unauthorized' });
+    return json(503, { error: 'adminUnavailable' });
   }
 
   const { role } = await resolveStaffRole(supabaseAdmin, sessionData.user);

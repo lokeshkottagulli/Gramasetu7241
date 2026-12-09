@@ -143,6 +143,7 @@ async function nodeAdmin(action, { body, signal } = {}) {
   if (response.ok && data) return data;
   const error = new Error(data?.error ?? 'Admin API unavailable');
   error.status = response.status;
+  error.data = data;
   throw error;
 }
 
@@ -301,14 +302,14 @@ export default function AdminDashboard({ routes, language }) {
       } else {
         const { session } = await invokeEdgeJson('admin-api', 'login', { method: 'POST', body });
         if (!session?.access_token || !session?.refresh_token) {
-          setError('denied');
+          setError('unavailable');
           return;
         }
         const { error: sessionError } = await supabase.auth.setSession({
           access_token: session.access_token, refresh_token: session.refresh_token,
         });
         if (sessionError) {
-          setError('denied');
+          setError('unavailable');
           return;
         }
         setSessionToken(session.access_token);
@@ -317,7 +318,7 @@ export default function AdminDashboard({ routes, language }) {
       setPasswordVisible(false);
       setSignedIn(true);
     } catch (err) {
-      if (err.status === 401) {
+      if (err.status === 401 && err.data?.error === 'unauthorized') {
         setError('denied');
       } else if (err.status === 429) {
         setError('tooManyAttempts');
