@@ -5,7 +5,7 @@ import { citizenPassInput, sameCitizenPass } from '../supabase/functions/_shared
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { checkoutMode, productionOverview } from './checkout.js';
-import { receiveEvents, onboardOverview, saveCitizenPass, findCitizenPass, recentCitizenPasses } from './onboard.js';
+import { receiveEvents, onboardOverview, saveCitizenPass, findCitizenPass, recentCitizenPasses, recentPassengerBookings } from './onboard.js';
 import { guide } from './guide-data.js';
 import { recentTestOrders, testConfigured, razorpayRequest } from './razorpay.js';
 import { readBody } from './http-body.js';
@@ -162,16 +162,21 @@ export async function handleAdmin(request, response, path) {
     return receiveEvents(request,response,reply);
   }
   let overview = { orders: [], metrics: null };
+  let paymentDataUnavailable = false;
   if (productionOverview) {
     overview = productionOverview(permissions.payments);
   } else if (permissions.payments && checkoutMode === 'razorpay-test' && testConfigured) {
-    const orders = await recentTestOrders();
-    const metrics = { orders: orders.length, paid: 0, pending: 0, failed: 0, refunded: 0, capturedPaise: 0 };
-    for (const order of orders) {
-      metrics[order.payment]++;
-      metrics.capturedPaise += order.capturedPaise;
+    try {
+      const orders = await recentTestOrders();
+      const metrics = { orders: orders.length, paid: 0, pending: 0, failed: 0, refunded: 0, capturedPaise: 0 };
+      for (const order of orders) {
+        metrics[order.payment]++;
+        metrics.capturedPaise += order.capturedPaise;
+      }
+      overview = { metrics, orders };
+    } catch {
+      paymentDataUnavailable = true;
     }
-    overview = { metrics, orders };
   }
 
   const allowedMetrics = [
@@ -190,7 +195,8 @@ export async function handleAdmin(request, response, path) {
 
   return reply(response, 200, {
     account: { username, role }, permissions, orders, metrics,
-    ...(role === 'admin' && {citizenPasses:recentCitizenPasses()}),
+    paymentDataUnavailable,
+    ...(role === 'admin' && {citizenPasses:recentCitizenPasses(), passengerBookings:recentPassengerBookings()}),
     onboard: onboardOverview(permissions),
     mode: checkoutMode,
     updatedAt: Date.now(),

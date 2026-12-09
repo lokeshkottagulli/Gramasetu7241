@@ -463,6 +463,18 @@ export default function AdminDashboard({ routes, language }) {
       )}
       {snapshot && (
         <>
+          {snapshot.account.role === 'admin' && <section className="panel admin-panel">
+            <h3>{language === 'te' ? 'ప్రయాణికుల వివరాలు' : 'Passenger details'}</h3>
+            {snapshot.passengerBookings?.length ? <div className="table-wrap">
+              <table className="admin-table">
+                <thead><tr><th scope="col">{language === 'te' ? 'పేరు' : 'Name'}</th><th scope="col">{language === 'te' ? 'వయస్సు' : 'Age'}</th><th scope="col">{text.route}</th><th scope="col">{text.reference}</th></tr></thead>
+                <tbody>{snapshot.passengerBookings.flatMap(booking => booking.details.map((person, index) =>
+                  <tr key={booking.reference + '-' + index}>
+                    <td>{person.name}</td><td>{person.age}</td><td>{booking.from} → {booking.to}</td><td>{booking.reference}</td>
+                  </tr>))}</tbody>
+              </table>
+            </div> : <p>{snapshot.passengerBookings == null ? text.unavailable : language === 'te' ? 'ప్రయాణికుల వివరాలు ఇంకా నమోదు కాలేదు.' : 'No passenger details have been recorded yet.'}</p>}
+          </section>}
           {signedIn && snapshot.account.role === 'admin' && <CitizenPasses routes={routes} language={language} passes={snapshot.citizenPasses}
             issue={async (action, body) => {
               const result = backend === 'supabase'
@@ -476,7 +488,9 @@ export default function AdminDashboard({ routes, language }) {
             {snapshot.onboard.faults.map(row => <p key={row.id}>{date.format(row.time)} · {row.route} · {row.detail} fault</p>)}
             {!snapshot.onboard.totals.length && !snapshot.onboard.faults.length && <p>No synced records to display.</p>}
           </section>}
-          <p>{snapshot.mode === 'supabase'
+          <p role={snapshot.paymentDataUnavailable ? 'status' : undefined}>{snapshot.paymentDataUnavailable
+            ? (language === 'te' ? 'Razorpay పరీక్ష చెల్లింపుల వివరాలు ప్రస్తుతం అందుబాటులో లేవు. మళ్లీ ప్రయత్నించడానికి రిఫ్రెష్ చేయండి.' : 'Razorpay test payment records are currently unavailable. Select Refresh to try again.')
+            : snapshot.mode === 'supabase'
             ? text.supabaseNote
             : snapshot.mode === 'razorpay-live'
               ? text.liveNote

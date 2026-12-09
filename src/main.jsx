@@ -56,6 +56,44 @@ function App({ initialGuide }) {
   const pageAudio = useRef(null);
   const playbackId = useRef(0);
   const heroScene = useRef(null);
+  const hornAudio = useRef(null);
+  useEffect(() => {
+    if (page !== 'home' || !window.AudioContext) return;
+    const unlock = () => {
+      const audio = hornAudio.current ??= new AudioContext();
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
+    };
+    window.addEventListener('click', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('click', unlock);
+      window.removeEventListener('keydown', unlock);
+      hornAudio.current?.close().catch(() => {});
+      hornAudio.current = null;
+    };
+  }, [page]);
+
+  function soundApproachingHorn(event) {
+    const audio = hornAudio.current;
+    if (event.animationName !== 'hero-horn-cue' || audio?.state !== 'running' || document.hidden || isSpeaking) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+    const now = audio.currentTime;
+    const gain = audio.createGain();
+    gain.connect(audio.destination);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    gain.gain.setValueAtTime(0.055, now + 0.34);
+    gain.gain.linearRampToValueAtTime(0, now + 0.44);
+    for (const frequency of [196, 247]) {
+      const tone = audio.createOscillator();
+      tone.type = 'sawtooth';
+      tone.frequency.value = frequency;
+      tone.connect(gain);
+      tone.start(now);
+      tone.stop(now + 0.45);
+    }
+  }
   const text = translations[language];
 
   useEffect(() => {
@@ -317,7 +355,8 @@ function App({ initialGuide }) {
         <>
           <section className="hero">
             <div ref={heroScene} className="hero-scene" aria-hidden="true">
-              <img className="hero-bus" src={import.meta.env.BASE_URL + 'rural-bus-cutout.webp'} alt="" />
+              <img className="hero-bus" onAnimationStart={soundApproachingHorn} onAnimationIteration={soundApproachingHorn}
+                src={import.meta.env.BASE_URL + 'rural-bus-cutout.webp'} alt="" />
             </div>
             <div className="inner hero-grid">
               <div>
@@ -580,18 +619,25 @@ function App({ initialGuide }) {
 
       <footer>
         <div className="inner footer-inner">
+          <div>
           <div className="brand footer-brand">
             <img className="brandmark" src={import.meta.env.BASE_URL + "gramasetu-brand.webp"} width="52" height="52" alt="" />
             <span>{text.brandName}</span>
           </div>
+          <p>{text.walkUpFooter}</p>
+          </div>
           {staffPortal ? <a href="/">{text.navHome}</a> : <>
-            <p>{text.walkUpFooter}</p>
+            <nav className="footer-nav" aria-label={text.footerNavigation}>
+              <button type="button" onClick={() => navigate('routes')}>{text.navRoutes}</button>
+              <button type="button" onClick={() => navigate('schedules')}>{text.navSchedules}</button>
+              <button type="button" onClick={() => navigate('track')}>{text.navTrack}</button>
+            </nav>
             <a className="staff-sign-in-link" href="/admin">
               <img src={import.meta.env.BASE_URL + 'staff-sign-in.png'} alt={language === 'te' ? 'సిబ్బంది ప్రవేశం' : 'Staff sign-in'} loading="lazy" />
             </a>
           </>}
-          <span>© 2026 {text.brandName}</span>
         </div>
+        <div className="inner footer-copyright">© {new Date().getFullYear()} {text.brandName}</div>
       </footer>
     </>
   );

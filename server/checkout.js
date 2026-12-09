@@ -1,3 +1,4 @@
+import { savePassengerBooking } from './onboard.js';
 import { handleRecharge } from '../supabase/functions/_shared/recharge.js';
 import { razorpayRequest, liveKey } from './razorpay.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -155,12 +156,14 @@ export async function handleCheckout(request, response, path) {
     if (razorpayTest) {
       try {
         order.razorpayOrderId = await createOrder(amountPaise, reference, { routeId: route.id, passengers: String(passengers) });
+        savePassengerBooking(reference, body);
         return respond(response, 201, testCheckout(order, sign(order)));
       } catch {
         return respond(response, 502, { error: 'razorpayOrderUnavailable' });
       }
     }
     const paymentQr = mode === 'live' ? upiUri(order) : `GIRI-RADHAM-DEMO-PAYMENT:${reference}`;
+    savePassengerBooking(reference, body);
     return respond(response, 201, {
       token: sign(order), reference, status: 'pending', amountPaise, from, to, paymentQr,
       upi: mode === 'live' ? paymentQr : null,

@@ -307,8 +307,16 @@ nav {
   width: 21%;
   transform: translate(-50%, -100%);
   filter: drop-shadow(0 9px 6px #10141188);
-  animation: hero-bus-drive-forward 15s ease-in-out infinite;
+  --drive-duration: 15s;
+  animation: hero-bus-drive-forward var(--drive-duration) ease-in-out infinite,
+    hero-horn-cue var(--drive-duration) linear calc(var(--drive-duration) * 0.75) infinite;
   will-change: left, top, width, transform, opacity;
+}
+
+/* Emit an animation event when the bus reaches the foreground. */
+@keyframes hero-horn-cue {
+  from { --horn-phase: 0; }
+  to { --horn-phase: 1; }
 }
 
 @keyframes hero-bus-drive-forward {
@@ -1415,6 +1423,39 @@ footer {
 
 .footer-brand {
   color: #d49a33;
+}
+
+.footer-inner {
+  flex-wrap: wrap;
+  padding-block: 24px;
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+}
+
+.footer-nav button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.footer-nav button:hover,
+.footer-nav button:focus-visible {
+  text-decoration: underline;
+}
+
+.footer-copyright {
+  border-top: 1px solid #364158;
+  padding-block: 16px;
+  font-size: 12px;
 }
 
 .payment-qr {

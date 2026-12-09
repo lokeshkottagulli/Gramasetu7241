@@ -1,3 +1,4 @@
+import { savePassengerBooking } from './onboard.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -78,7 +79,8 @@ function publicOrder(order) {
   };
 }
 
-async function placeOrder(response, { routeId, from, to, passengers, amountPaise, requestId }) {
+async function placeOrder(response, trip) {
+  const { routeId, from, to, passengers, amountPaise, requestId } = trip;
   if (!routeForTrip(routeId, from, to) || !Object.hasOwn(fares, routeId) || !Number.isInteger(passengers) || passengers < 1 ||
       passengers > 20 || typeof requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(requestId)) {
     return json(response, 400, { error: 'invalidTrip' });
@@ -110,6 +112,7 @@ async function placeOrder(response, { routeId, from, to, passengers, amountPaise
       WHERE request_id = ? AND creation_lease = ? AND provider_order IS NULL`).run(providerOrder, requestId, lease);
     const saved = byRequest.get(requestId);
     if (!saved.provider_order) return json(response, 409, { error: 'orderInProgress' });
+    savePassengerBooking(saved.reference, trip);
     return json(response, 201, publicOrder(saved));
   } catch {
     // Keep the lease briefly so a slow provider can record an ambiguous request before retry.

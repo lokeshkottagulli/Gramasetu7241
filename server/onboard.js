@@ -13,6 +13,7 @@ function store() {
       database.exec('ALTER TABLE citizen_passes ADD COLUMN payment TEXT');
     }
     database.exec('CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, route TEXT, type TEXT, amount INTEGER, detail TEXT, time INTEGER)');
+    database.exec('CREATE TABLE IF NOT EXISTS passenger_bookings(reference TEXT PRIMARY KEY, route TEXT NOT NULL, origin TEXT NOT NULL, destination TEXT NOT NULL, details TEXT NOT NULL)');
   }
   return database;
 }
@@ -45,6 +46,20 @@ export function onboardOverview(permissions) {
 export function findCitizenPass(id) {
   const row = store().prepare('SELECT * FROM citizen_passes WHERE id = ?').get(id);
   return row && {...row, payment:JSON.parse(row.payment || 'null'), applicant:JSON.parse(row.applicant || 'null')};
+}
+
+export function savePassengerBooking(reference, trip) {
+  const details = trip.passengerDetails;
+  if (!Array.isArray(details) || details.length !== trip.passengers || !details.every(p =>
+    typeof p?.name === 'string' && p.name.trim() && p.name.length <= 100 &&
+    Number.isInteger(p.age) && p.age >= 0 && p.age <= 125)) return;
+  store().prepare('INSERT OR IGNORE INTO passenger_bookings VALUES (?,?,?,?,?)')
+    .run(reference, trip.routeId, trip.from, trip.to, JSON.stringify(details.map(p => ({name:p.name.trim(), age:p.age}))));
+}
+
+export function recentPassengerBookings() {
+  return store().prepare('SELECT reference, route AS routeId, origin AS "from", destination AS "to", details FROM passenger_bookings ORDER BY rowid DESC LIMIT 50')
+    .all().map(row => ({...row, details:JSON.parse(row.details)}));
 }
 
 export function saveCitizenPass(pass) {

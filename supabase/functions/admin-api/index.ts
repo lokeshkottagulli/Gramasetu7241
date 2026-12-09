@@ -1,4 +1,4 @@
-import { verifiedContacts } from '../_shared/verifiedContacts.js';
+﻿import { verifiedContacts } from '../_shared/verifiedContacts.js';
 import { passPayment } from '../_shared/passPayment.js';
 import { razorpayRequest } from '../_shared/razorpayRequest.ts';
 import { citizenPassInput, sameCitizenPass } from '../_shared/citizenPass.js';
@@ -303,10 +303,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const passes = role === 'admin' ? await supabaseAdmin.from('citizen_passes').select('id,holder,starts,ends,issuer,issued_at,payment,photo:applicant->>photo').order('issued_at',{ascending:false}).limit(20) : null;
+    const bookings = role === 'admin' ? await supabaseAdmin.from('fare_orders')
+      .select('reference,routeId:route_id,from:boarding_stop,to:destination_stop,details:order_passengers!inner(name:passenger_name,age,passenger_index)')
+      .order('created_at', {ascending:false}).order('passenger_index', {referencedTable:'details'}).limit(50) : null;
     const totals = permissions.payments ? await supabaseAdmin.from('onboard_pilot_totals').select('*') : null;
     const faults = permissions.fleet ? await supabaseAdmin.from('onboard_pilot_events').select('id,route,detail,time').eq('type','fault').order('time',{ascending:false}).limit(20) : null;
     return json(200, {
       ...(role === 'admin' && {citizenPasses:passes?.data ?? null}),
+      ...(role === 'admin' && {passengerBookings:bookings?.data ?? null}),
       onboard: totals?.error || faults?.error ? null : {totals: totals?.data || [], faults: faults?.data || []},
       account: { username, role },
       permissions,
