@@ -46,16 +46,31 @@ async function serveFile(request, response) {
     response.setHeader('Cache-Control', 'public, max-age=3600');
     if (request.headers['if-none-match'] === tag) { response.writeHead(304).end(); return; }
   }
-  response.writeHead(200, {
+  let range;
+  if (extname(file) === '.mp3') {
+    response.setHeader('Accept-Ranges', 'bytes');
+    const match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? '');
+    if (request.method === 'GET' && match && (match[1] || match[2])) {
+      const start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
+      const end = match[1] && match[2] ? Math.min(info.size - 1, Number(match[2])) : info.size - 1;
+      if (start > end) {
+        response.writeHead(416, { 'Content-Range': `bytes */${info.size}` }).end();
+        return;
+      }
+      range = { start, end };
+      response.setHeader('Content-Range', `bytes ${start}-${end}/${info.size}`);
+    }
+  }
+  response.writeHead(range ? 206 : 200, {
     'Content-Type': types.get(extname(file)),
-    'Content-Length': info.size,
+    'Content-Length': range ? range.end - range.start + 1 : info.size,
     'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : image ? 'public, max-age=3600' : 'no-cache',
   });
   if (request.method === 'HEAD') {
     response.end();
     return;
   }
-  const stream = createReadStream(file);
+  const stream = createReadStream(file, range);
   stream.on('error', () => response.destroy());
   response.on('close', () => stream.destroy());
   stream.pipe(response);

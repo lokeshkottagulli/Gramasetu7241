@@ -169,7 +169,7 @@ function App({ initialGuide }) {
     window.scrollTo(0, 0);
   };
 
-  const speakWithSynthesis = (speechText, onFailure) => {
+  const speakWithSynthesis = (speechText) => {
     const id = playbackId.current;
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
       setSpeechMessage(text.speechUnavailable);
@@ -214,7 +214,6 @@ function App({ initialGuide }) {
 
       utterance.onerror = (err) => {
         if (id !== playbackId.current) return;
-        if (onFailure) { onFailure(); return; }
         console.warn('Speech error:', err);
         setIsSpeaking(false);
         setSpeechMessage(text.speechFailed);
@@ -222,7 +221,6 @@ function App({ initialGuide }) {
 
       window.speechSynthesis.speak(utterance);
     } catch {
-      if (onFailure) { onFailure(); return; }
       setIsSpeaking(false);
       setSpeechMessage(text.speechFailed);
     }
@@ -258,29 +256,20 @@ function App({ initialGuide }) {
       speakWithSynthesis(speechText);
       return;
     }
-    const preferDeviceVoice = recording.startsWith('stops/') && language === 'te' &&
-      window.SpeechSynthesisUtterance && window.speechSynthesis?.getVoices().some(v => /^te(?:[-_]|$)/i.test(v.lang));
-    if (preferDeviceVoice) {
-      speakWithSynthesis(speechText, () => playRecording(false));
-    } else {
-      playRecording(true);
-    }
-    function playRecording(allowSynthesisFallback) {
-      const version = language === 'te' && !recording.startsWith('stops/') ? '?v=2' : '';
-      const audio = new Audio(import.meta.env.BASE_URL + 'audio/' + language + '/' + recording + '.mp3' + version);
-      pageAudio.current = audio;
-      const fallback = () => {
-        if (pageAudio.current !== audio) return;
-        pageAudio.current = null;
-        if (allowSynthesisFallback) speakWithSynthesis(speechText);
-        else { setIsSpeaking(false); setSpeechMessage(text.speechFailed); }
-      };
-      audio.onended = () => { if (pageAudio.current === audio) stopReading(); };
-      audio.onerror = fallback;
-      audio.play().then(() => {
-        if (pageAudio.current === audio) setSpeechMessage(text.readingPage);
-      }, fallback);
-    }
+    const version = language === 'te' && !recording.startsWith('stops/') ? '?v=2' : '';
+    const audio = new Audio(import.meta.env.BASE_URL + 'audio/' + language + '/' + recording + '.mp3' + version);
+    pageAudio.current = audio;
+    const fallback = () => {
+      if (pageAudio.current !== audio) return;
+      pageAudio.current = null;
+      speakWithSynthesis(speechText);
+    };
+    audio.onended = () => { if (pageAudio.current === audio) stopReading(); };
+    audio.onerror = fallback;
+    audio.play().then(() => {
+      if (pageAudio.current === audio) setSpeechMessage(text.readingPage);
+    }, fallback);
+
   }
 
   const Nav = ({ p, icon: Icon, label }) => (
