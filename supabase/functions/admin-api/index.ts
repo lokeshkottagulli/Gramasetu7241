@@ -217,10 +217,10 @@ Deno.serve(async (req: Request) => {
 
   if (action === 'overview') {
     if (req.method !== 'GET') return json(405, { error: 'method' });
-    const staff = await authenticateStaff(req, supabaseAdmin);
-    if ('errorStatus' in staff) return json(staff.errorStatus, staff.errorBody);
-
-    const { permissions, role, username } = staff;
+    // The public dashboard exposes aggregate payment counts only.
+    const permissions = { payments: true, boarding: false, fleet: false };
+    const role = 'finance';
+    const username = 'Public';
     const nowMs = Date.now();
 
     let orderQuery = supabaseAdmin
@@ -252,25 +252,7 @@ Deno.serve(async (req: Request) => {
       metrics.boarded = 0;
     }
 
-    const orders = allRows.slice(0, 50).map(row => {
-      const boarding = computeBoardingState(row, nowMs);
-      const boardingUpdatedAt = Math.max(
-        row.paid_at ? Date.parse(row.paid_at) : 0,
-        row.refunded_at ? Date.parse(row.refunded_at) : 0,
-        row.boarded_at ? Date.parse(row.boarded_at) : 0,
-      ) || Date.parse(row.updated_at);
-
-      return {
-        reference: row.reference,
-        routeId: row.route_id,
-        from: row.boarding_stop,
-        to: row.destination_stop,
-        passengers: row.passengers,
-        updatedAt: permissions.payments ? Date.parse(row.updated_at) : boardingUpdatedAt,
-        ...(permissions.payments ? { amountPaise: row.amount_paise, payment: row.payment_status } : {}),
-        ...(permissions.boarding ? { boarding } : {}),
-      };
-    });
+    const orders: Array<Record<string, unknown>> = [];
 
     for (const row of allRows) {
       if (permissions.payments) {
@@ -309,16 +291,8 @@ Deno.serve(async (req: Request) => {
       }));
     }
 
-    const passes = role === 'admin' ? await supabaseAdmin.from('citizen_passes').select('id,holder,starts,ends,issuer,issued_at,payment,photo:applicant->>photo').order('issued_at',{ascending:false}).limit(20) : null;
-    const bookings = role === 'admin' ? await supabaseAdmin.from('fare_orders')
-      .select('reference,routeId:route_id,from:boarding_stop,to:destination_stop,details:order_passengers!inner(name:passenger_name,age,passenger_index)')
-      .order('created_at', {ascending:false}).order('passenger_index', {referencedTable:'details'}).limit(50) : null;
-    const totals = permissions.payments ? await supabaseAdmin.from('onboard_pilot_totals').select('*') : null;
-    const faults = permissions.fleet ? await supabaseAdmin.from('onboard_pilot_events').select('id,route,detail,time').eq('type','fault').order('time',{ascending:false}).limit(20) : null;
     return json(200, {
-      ...(role === 'admin' && {citizenPasses:passes?.data ?? null}),
-      ...(role === 'admin' && {passengerBookings:bookings?.data ?? null}),
-      onboard: totals?.error || faults?.error ? null : {totals: totals?.data || [], faults: faults?.data || []},
+      onboard: null,
       account: { username, role },
       permissions,
       orders,
