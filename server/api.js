@@ -1,6 +1,7 @@
 import { loadTransitGuide } from './guide-store.js';
 import { handleCheckout, productionFares } from './checkout.js';
 import { handleAdmin } from './admin.js';
+import { handleSupabaseAdmin } from './supabase-admin.js';
 import { handleAssistant } from './assistant.js';
 import { applySecurityHeaders } from './security.js';
 
@@ -24,6 +25,12 @@ export function handleApi(request, response, next) {
   applySecurityHeaders(response);
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-cache');
+  if (pathname.startsWith('/api/admin-api/') && process.env.VITE_ADMIN_BACKEND === 'supabase-node') {
+    response.setHeader('Cache-Control', 'no-store');
+    return void handleSupabaseAdmin(request, response, pathname).catch(() => {
+      response.writeHead(502).end(JSON.stringify({ error: 'adminDataUnavailable' }));
+    });
+  }
   if (pathname.startsWith('/api/admin/')) {
     response.setHeader('Cache-Control', 'no-store');
     return void handleAdmin(request, response, pathname).catch(() => {

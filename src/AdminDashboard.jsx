@@ -179,6 +179,11 @@ export default function AdminDashboard({ routes, language }) {
     const { signal } = controller;
 
     async function selectBackend() {
+      if (['supabase', 'supabase-node'].includes(import.meta.env.VITE_ADMIN_BACKEND)) {
+        if (supabaseConfigured) setBackend('supabase');
+        else setError('unconfigured');
+        return;
+      }
       const session = await nodeAdmin('session', {
         signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
       }).catch(() => null);

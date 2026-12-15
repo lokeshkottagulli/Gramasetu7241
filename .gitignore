@@ -4,7 +4,6 @@ node_modules/
 # Production build output
 dist/
 dist-ssr/
-.turbo/
 
 # Environment files
 .env

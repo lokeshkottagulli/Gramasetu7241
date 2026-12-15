@@ -10,7 +10,6 @@
   "scripts": {
     "dev": "node server/vite.js",
     "build": "vite build",
-    "build:turbo": "turbo run build",
     "preview": "node server/vite.js --preview",
     "start": "node server/index.js"
   },
@@ -29,8 +28,5 @@
     "react-dom": "^18.3.1",
     "vite": "^8.4.0",
     "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "turbo": "2.11.13"
   }
 }

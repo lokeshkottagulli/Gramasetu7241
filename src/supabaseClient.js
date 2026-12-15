@@ -25,6 +25,9 @@ export function getSupabaseClient() {
 
 /** Builds a public URL for a deployed Supabase Edge Function endpoint. */
 export function edgeFunctionUrl(slug, path = '') {
+  if (slug === 'admin-api' && import.meta.env.VITE_ADMIN_BACKEND === 'supabase-node') {
+    return `/api/admin-api/${path}`;
+  }
   if (!supabaseConfigured) return '';
   const base = supabaseUrl.replace(/\/$/, '');
   const cleanPath = String(path || '').replace(/^\/+/, '');
