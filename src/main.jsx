@@ -2,11 +2,12 @@ import { teluguPageSpeech } from './teluguPageSpeech.js';
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  BusFront, Ticket, MapPin, Wallet,
-  ArrowRight, Menu, X, Route, Clock, Activity,
-  MessageSquare, Info, Navigation, Volume2, VolumeX
+  BusFront, Wallet, ArrowRight, Menu, MapPin, Route, Clock,
+  MessageSquare, Info, Volume2, VolumeX
 } from 'lucide-react';
 import './style.css';
+import './passenger.css';
+import { PassengerDock, PassengerScreens, passengerPages } from './PassengerScreens.jsx';
 const Onboard = lazy(() => import('./Onboard.jsx'));
 const FareCheckout = lazy(() => import('./FareCheckout.jsx'));
 const AdminDashboard = lazy(() => import('./AdminDashboard.jsx'));
@@ -27,6 +28,7 @@ function App({ initialGuide }) {
   const [guide, setGuide] = useState(initialGuide);
   const [refreshedGuide, setRefreshedGuide] = useState(initialGuide);
   const [assistantLoaded, setAssistantLoaded] = useState(false);
+  const [helpRequest, setHelpRequest] = useState(0);
   const { routes, stops: allStops, schedules: scheduleDetails, fleet: demoFleet } = guide;
   const totalStops = allStops.length;
   const totalRoutes = routes.length;
@@ -48,67 +50,13 @@ function App({ initialGuide }) {
     setHeroTo(value => stops.includes(value) ? value : stops[1]);
   }, [page, guide, refreshedGuide]);
 
-  const [mobile, setMobile] = useState(false);
   const [language, setLanguage] = useState(initialLanguage);
   const [speechMessage, setSpeechMessage] = useState('');
   const [speechVoices, setSpeechVoices] = useState([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const pageAudio = useRef(null);
   const playbackId = useRef(0);
-  const heroScene = useRef(null);
-  const hornAudio = useRef(null);
-  useEffect(() => {
-    if (page !== 'home' || !window.AudioContext) return;
-    const unlock = () => {
-      const audio = hornAudio.current ??= new AudioContext();
-      if (audio.state === 'suspended') audio.resume().catch(() => {});
-    };
-    window.addEventListener('click', unlock);
-    window.addEventListener('keydown', unlock);
-    return () => {
-      window.removeEventListener('click', unlock);
-      window.removeEventListener('keydown', unlock);
-      hornAudio.current?.close().catch(() => {});
-      hornAudio.current = null;
-    };
-  }, [page]);
-
-  function soundApproachingHorn(event) {
-    const audio = hornAudio.current;
-    if (event.animationName !== 'hero-horn-cue' || audio?.state !== 'running' || document.hidden || isSpeaking) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
-    const now = audio.currentTime;
-    const gain = audio.createGain();
-    gain.connect(audio.destination);
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
-    gain.gain.setValueAtTime(0.055, now + 0.34);
-    gain.gain.linearRampToValueAtTime(0, now + 0.44);
-    for (const frequency of [196, 247]) {
-      const tone = audio.createOscillator();
-      tone.type = 'sawtooth';
-      tone.frequency.value = frequency;
-      tone.connect(gain);
-      tone.start(now);
-      tone.stop(now + 0.45);
-    }
-  }
   const text = translations[language];
-
-  useEffect(() => {
-    const scene = heroScene.current;
-    if (!scene) return;
-    const hero = scene.parentElement;
-
-    const resize = new ResizeObserver(() => {
-      scene.style.width = `${Math.max(hero.clientWidth, hero.clientHeight * (16 / 9))}px`;
-    });
-    resize.observe(hero);
-    return () => {
-      resize.disconnect();
-    };
-  }, [page]);
 
   const [heroFrom, setHeroFrom] = useState(allStops[0]);
   const [heroTo, setHeroTo] = useState(allStops[1]);
@@ -162,10 +110,11 @@ function App({ initialGuide }) {
     setSpeechMessage('');
   };
 
+  const [showCardServices, setShowCardServices] = useState(false);
   const navigate = p => {
+    setShowCardServices(p === 'onboard' && page === 'passes');
     stopReading();
     setPage(p);
-    setMobile(false);
     window.scrollTo(0, 0);
   };
 
@@ -243,6 +192,11 @@ function App({ initialGuide }) {
       checkout: [fareText.review, fareText.pay, fareText.check, fareText.ticket].join('. '),
       admin: 'Admin dashboard. Sign in.',
     };
+    if (passengerPages.includes(page)) {
+      const content = document.querySelector('.ride-shell')?.innerText;
+      if (content) speakWithSynthesis(content);
+      return;
+    }
     const speechText = language === 'te' ? teluguPageSpeech[page] : summaries[page] || text.homePageSpeech;
 
     const recording = page === 'home' ? 'gramasetu-home' : language === 'te' ? page : null;
@@ -272,44 +226,11 @@ function App({ initialGuide }) {
 
   }
 
-  const Nav = ({ p, icon: Icon, label }) => (
-    <button className={'navitem ' + (page === p ? 'selected' : '')} onClick={() => {
-      if (p === 'routes') setRouteSearch(null);
-      if (p === 'checkout' && page !== p) setCheckoutTrip(null);
-      navigate(p);
-    }}>
-      <Icon size={17} />{label}
-    </button>
-  );
-
-  const searchTrip = () => {
-    if (heroFrom === heroTo) return;
-    setRouteSearch({ from: heroFrom, to: heroTo });
-    navigate('routes');
-  };
-
-  return (
-    <>
-      {/* ── HEADER ── */}
-      <header>
-        <div className="header inner">
-          <a className="brand" href="/" aria-label={text.navHome}>
-            <img className="brandmark" src={import.meta.env.BASE_URL + "gramasetu-brand.webp"} width="52" height="52" alt="" />
-            <span>{text.brandName}</span>
-          </a>
-          {!staffPortal && <nav id="passenger-nav" className={mobile ? 'open' : ''}>
-            <Nav p="home" icon={BusFront} label={text.navHome} />
-            <Nav p="routes" icon={Route} label={text.navRoutes} />
-            <Nav p="checkout" icon={Wallet} label={checkoutCopy[language].title} />
-            <Nav p="onboard" icon={BusFront} label={language === "te" ? "బస్సులో" : "Onboard"} />
-            <Nav p="schedules" icon={Clock} label={text.navSchedules} />
-            <Nav p="track" icon={Navigation} label={text.navTrack} />
-            <Nav p="status" icon={Activity} label={text.navStatus} />
-          </nav>}
-          <div className="accessibility-tools">
-            <label className="sr-only" htmlFor="language-select">{text.languageLabel}</label>
+  const accessibilityTools = (id = 'language-select') => (
+    <div className="accessibility-tools">
+            <label className="sr-only" htmlFor={id}>{text.languageLabel}</label>
             <select
-              id="language-select"
+              id={id}
               className="language-select"
               aria-label={text.languageLabel}
               value={language}
@@ -329,7 +250,31 @@ function App({ initialGuide }) {
               <span>{isSpeaking ? (language === 'te' ? 'ఆపండి' : 'Stop') : text.listenLabel}</span>
             </button>
           </div>
-          {!staffPortal && <button type="button" className="menu" aria-controls="passenger-nav" aria-expanded={mobile} aria-label={language === "te" ? "ప్రధాన మెనూ" : "Main menu"} onClick={() => setMobile(!mobile)}>{mobile ? <X /> : <Menu />}</button>}
+  );
+
+  const searchTrip = (destination = heroTo) => {
+    if (heroFrom === destination || !allStops.includes(destination)) return;
+    setHeroTo(destination);
+    setRouteSearch({ from: heroFrom, to: destination });
+    navigate('routes');
+  };
+
+  return (
+    <>
+      {/* ── HEADER ── */}
+      <header className={staffPortal ? '' : 'passenger-header'}>
+        <div className="header inner">
+          <a className="brand" href="/" aria-label={text.navHome}>
+            <img className="brandmark" src={import.meta.env.BASE_URL + "gramasetu-brand.webp"} width="52" height="52" alt="" />
+            <span>{text.brandName}</span>
+          </a>
+          {staffPortal ? accessibilityTools() : <details className="passenger-options" key={page}>
+            <summary aria-label={language === 'te' ? 'ఎంపికలు' : 'Options'}><Menu size={20}/></summary>
+            <div className="passenger-options-panel">{accessibilityTools()}
+              <button type="button" onClick={() => navigate('account')}>{language === 'te' ? 'ఖాతా' : 'Account'}</button>
+            </div>
+          </details>}
+
         </div>
       </header>
       {speechMessage && (
@@ -340,95 +285,16 @@ function App({ initialGuide }) {
       )}
 
       {/* ── HOME ── */}
-      {page === 'home' && (
-        <>
-          <section className="hero">
-            <div ref={heroScene} className="hero-scene" aria-hidden="true">
-              <img className="hero-bus" onAnimationStart={soundApproachingHorn} onAnimationIteration={soundApproachingHorn}
-                src={import.meta.env.BASE_URL + 'rural-bus-cutout.webp'} alt="" />
-            </div>
-            <div className="inner hero-grid">
-              <div>
-                <div className="hero-eyebrow">{text.heroEyebrow}</div>
-                <h1>{text.heroTitle}</h1>
-                <p>{text.heroIntro}</p>
-                <ul className="hero-stats">
-                  <li><Ticket size={16} aria-hidden="true" /> {text.heroWalkUp}</li>
-                  <li><Route size={16} aria-hidden="true" /> {text.heroVillageConnectivity}</li>
-                  <li><BusFront size={16} aria-hidden="true" /> {text.heroSmartMobility}</li>
-                </ul>
-              </div>
-              <div className="hero-visual">
-                <div className="route-search-card">
-                  <h2>{text.findRouteTitle}</h2>
-                  <p>{text.findBus}</p>
-                  <label htmlFor="route-from">{text.from}</label>
-                  <select id="route-from" value={heroFrom} onChange={e => setHeroFrom(e.target.value)}>
-                    {allStops.map(stop => <option key={'from-' + stop} value={stop}>{stop}</option>)}
-                  </select>
-                  <label htmlFor="route-to">{text.to}</label>
-                  <select id="route-to" value={heroTo} onChange={e => setHeroTo(e.target.value)}>
-                    {allStops.map(stop => <option key={'to-' + stop} value={stop}>{stop}</option>)}
-                  </select>
-                  <button className="search-button" onClick={searchTrip} disabled={heroFrom === heroTo}>
-                    <BusFront size={16} /> {text.searchBuses}
-                  </button>
-                  <small className="fare-note">{heroFrom === heroTo ? text.chooseDifferentStops : text.walkUpNote}</small>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="inner section">
-            <div className="section-heading">
-              <span className="kicker">{text.whyGramasetu}</span>
-              <h2>{text.featureTitle}</h2>
-              <p>{text.featureIntro}</p>
-            </div>
-            <div className="feature-grid">
-              {[
-                [Ticket, checkoutCopy[language].quickTicket, checkoutCopy[language].quickTicketDescription, 'checkout'],
-                [MapPin, text.featureRoutes, text.featureRoutesDesc, 'routes'],
-                [Clock, text.navSchedules, text.scheduleNotice, 'schedules'],
-                [Navigation, text.featureTracking, text.featureTrackingDesc, 'track'],
-              ].map(([Icon, title, desc, target]) => (
-                <button className="feature feature-button" key={target} onClick={() => {
-                  if (target === 'checkout') setCheckoutTrip(null);
-                  setRouteSearch(null);
-                  navigate(target);
-                }}>
-                  <span className="feature-icon"><Icon /></span>
-                  <h3>{title}</h3>
-                  <p>{desc}</p>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <div className="illustrated-road" aria-hidden="true">
-            <svg className="illustrated-bus" viewBox="0 0 120 62" focusable="false">
-              <path d="M8 16a8 8 0 0 1 8-8h77a8 8 0 0 1 6 3l13 15v23a5 5 0 0 1-5 5h-3a11 11 0 0 0-22 0H43a11 11 0 0 0-22 0h-8a5 5 0 0 1-5-5V16Z" fill="#267450" />
-              <path d="M19 14h25v18H15V18a4 4 0 0 1 4-4Zm31 0h28v18H50V14Zm34 0h10l12 14H84V14Z" fill="#deedf5" />
-              <path d="M8 36h104v7H8z" fill="#f3d9a2" />
-              <circle cx="32" cy="51" r="8" fill="#18243c" stroke="#f4f6fb" strokeWidth="3" />
-              <circle cx="93" cy="51" r="8" fill="#18243c" stroke="#f4f6fb" strokeWidth="3" />
-            </svg>
-            {['first', 'second'].map(stop => (
-              <svg key={stop} className={`illustrated-passenger ${stop}`} viewBox="0 0 20 30" focusable="false">
-                <circle cx="10" cy="5" r="4" fill="#875638" />
-                <path d="M10 11v8m0-5-6 4m6-4 6-2" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-                <path d="m10 19-5 8m5-8 5 7" fill="none" stroke="#18243c" strokeWidth="3" strokeLinecap="round" />
-              </svg>
-            ))}
-          </div>
-          <section className="cta">
-            <div className="inner">
-              <h2>{text.ctaTitle}</h2>
-              <p>{text.ctaText}</p>
-              <button className="primary" onClick={() => { setRouteSearch(null); navigate('routes'); }}>{text.navRoutes} <ArrowRight size={18} /></button>
-            </div>
-          </section>
-        </>
+      {!staffPortal && passengerPages.includes(page) && (
+        <PassengerScreens key={page} preferences={accessibilityTools('account-language')} page={page} language={language} guide={guide} navigate={navigate}
+          from={heroFrom} setFrom={setHeroFrom} search={searchTrip}
+          book={routeId => { setCheckoutTrip(routeId ? { routeId } : null); navigate('checkout'); }}
+          openRoute={(id, stop) => {
+            setRouteSearch(null); selectMapRoute(id);
+            if (stop) setMapStop({ name: stop, trip: null });
+            navigate('routes');
+          }}
+          help={() => { setAssistantLoaded(true); setHelpRequest(value => value + 1); }} />
       )}
 
       {page === 'schedules' && (
@@ -551,7 +417,7 @@ function App({ initialGuide }) {
 
 
       <Suspense fallback={<p className="inner section" role="status">{text.guideLoading}</p>}>
-      {page === 'onboard' && <Onboard playSpeech={playSpeech} guide={guide} language={language} />}
+      {page === 'onboard' && <Onboard showCardServices={showCardServices} playSpeech={playSpeech} guide={guide} language={language} />}
       {page === 'checkout' && <FareCheckout stopCoords={guide.stopCoords} routes={routes} initialTrip={checkoutTrip} language={language} />}
       {page === 'admin' && <AdminDashboard routes={routes} language={language} />}
       </Suspense>
@@ -601,11 +467,12 @@ function App({ initialGuide }) {
         </main>
       )}
 
-      {!staffPortal && (assistantLoaded ? <Suspense fallback={null}><PassengerAssistant language={language} initiallyOpen /></Suspense> :
+      {!staffPortal && (assistantLoaded ? <Suspense fallback={null}><PassengerAssistant language={language} initiallyOpen helpRequest={helpRequest} /></Suspense> :
         <div className="assistant-root"><button type="button" className="primary assistant-fab" aria-expanded={false} onClick={() => setAssistantLoaded(true)}>
           <MessageSquare size={18} aria-hidden="true" /><span>{language === 'te' ? 'సహాయకుడు' : 'Ask Gramasetu'}</span>
         </button></div>)}
 
+      {!staffPortal && !['scan','planner'].includes(page) && <PassengerDock page={page} navigate={navigate} language={language} />}
       <footer>
         <div className="inner footer-inner">
           <div>
@@ -615,16 +482,12 @@ function App({ initialGuide }) {
           </div>
           <p>{text.walkUpFooter}</p>
           </div>
-          {staffPortal ? <a href="/">{text.navHome}</a> : <>
+          {staffPortal ? <a href="/">{text.navHome}</a> :
             <nav className="footer-nav" aria-label={text.footerNavigation}>
               <button type="button" onClick={() => navigate('routes')}>{text.navRoutes}</button>
               <button type="button" onClick={() => navigate('schedules')}>{text.navSchedules}</button>
               <button type="button" onClick={() => navigate('track')}>{text.navTrack}</button>
-            </nav>
-            <a className="staff-sign-in-link" href="/admin">
-              <img src={import.meta.env.BASE_URL + 'staff-sign-in.png'} alt={language === 'te' ? 'సిబ్బంది ప్రవేశం' : 'Staff sign-in'} loading="lazy" />
-            </a>
-          </>}
+            </nav>}
         </div>
         <div className="inner footer-copyright">© {new Date().getFullYear()} {text.brandName}</div>
       </footer>

@@ -6,7 +6,7 @@ import BoardingReceipt from './BoardingReceipt.jsx';
 import QRCode from 'qrcode';
 import { journal, pilotFare, syncJournal, updateJournal } from './boarding.js';
 
-export default function Onboard({ guide, language, playSpeech }) {
+export default function Onboard({ guide, language, playSpeech, showCardServices = false }) {
   const [routeId, selectRoute] = useState(guide.routes[0].id);
   const route = guide.routes.find(item => item.id === routeId);
   const [from, setFrom] = useState(route.stops[0]);
@@ -139,7 +139,7 @@ export default function Onboard({ guide, language, playSpeech }) {
     {'NDEFReader' in window && <button className="outline" disabled={scanning} onClick={tapCard}>{label(scanning ? 'Waiting for card tap…' : 'Tap NFC card')}</button>}
     <p>{label("Available credit")} ₹{state.cards[id] || 0}{hasPass && " · " + label("Day pass active")}</p>
     <button className="primary" disabled={busy || !total} onClick={() => record('ride')}>{label("Issue pilot ticket")} · ₹{payable}</button>
-    <details><summary>{label("Card services")}</summary><label>{label("Recharge amount (₹)")}<input type="number" min="1" max="5000" disabled={busy || Boolean(state.pendingRecharge)} value={state.pendingRecharge?.amount ?? credit} onChange={e => setCredit(e.target.value)} /></label>
+    <details open={showCardServices || undefined}><summary>{label("Card services")}</summary><label>{label("Recharge amount (₹)")}<input type="number" min="1" max="5000" disabled={busy || Boolean(state.pendingRecharge)} value={state.pendingRecharge?.amount ?? credit} onChange={e => setCredit(e.target.value)} /></label>
     {state.pendingRecharge && <p>{label("Pending recharge")} · {state.pendingRecharge.card} · ₹{state.pendingRecharge.amount}</p>}
     <button className="outline" disabled={busy} onClick={recharge}>{label(state.pendingRecharge ? "Resume recharge" : "Recharge your card")}</button><button className="outline" disabled={busy} onClick={() => record("pass")}>{label("Take day pass")}</button></details></section>
     <section><h2>{label("Driver display")}</h2><label>{language === 'te' ? 'తదుపరి స్టాప్' : 'Next stop'}<select value={display} onChange={e => setDisplay(e.target.value)}>{route.stops.map(stop => <option key={stop} value={stop}>{stopLabel(stop)}</option>)}</select></label>

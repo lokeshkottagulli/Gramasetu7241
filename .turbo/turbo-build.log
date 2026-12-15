@@ -1,0 +1,34 @@
+
+> smartbus-demo@1.0.0 build
+> vite build
+
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 1780 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.51 kB │ gzip:   0.32 kB
+dist/assets/maplibre-gl-worker-CGxC2N6T.js    550.21 kB
+dist/assets/index-D0HGdHbO.css                 32.19 kB │ gzip:   7.94 kB
+dist/assets/LiveTracker-qvkd0SPb.css           71.33 kB │ gzip:  10.25 kB
+dist/assets/RouteMap-BKnZvNp5.js                1.79 kB │ gzip:   0.91 kB
+dist/assets/guide-data-I2zOlF3U.js              5.23 kB │ gzip:   1.84 kB
+dist/assets/index-CiAErO0X.js                 663.94 kB │ gzip: 188.24 kB
+dist/assets/LiveTracker-DatrS1pG.js         1,100.72 kB │ gzip: 304.30 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/swr/dist/config-context-ext53wcz.mjs" may not be preserved when bundling.
+   ╭─[ node_modules/swr/dist/config-context-ext53wcz.mjs:1:1 ]
+   │
+ 1 │ 'use client';
+   │ ──────┬──────  
+   │       ╰──────── module level directive may not be preserved
+   │ 
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+✓ built in 2.96s

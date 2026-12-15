@@ -99,9 +99,10 @@ function ToolPartBadge({ part, text }) {
   }
 }
 
-export default function PassengerAssistant({ language = 'en', initiallyOpen = false }) {
+export default function PassengerAssistant({ language = 'en', initiallyOpen = false, helpRequest = 0 }) {
   const text = assistantCopy[language] ?? assistantCopy.en;
   const [open, setOpen] = useState(initiallyOpen);
+  useEffect(() => { if (helpRequest) setOpen(true); }, [helpRequest]);
   const [input, setInput] = useState('');
   const [configured, setConfigured] = useState(null);
   const targetRef = useRef(null);

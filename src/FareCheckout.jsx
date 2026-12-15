@@ -284,6 +284,16 @@ export default function FareCheckout({ routes, stopCoords, initialTrip, language
   const price = options?.fares[routeId];
   const amount = order?.amountPaise ?? (price && validCount ? price * passengers : null);
   const status = result?.status ?? 'pending';
+  useEffect(() => {
+    if (status !== 'paid' || !result?.ticket || !order?.reference) return;
+    try {
+      const key = 'gramasetu-recent-tickets';
+      const previous = JSON.parse(sessionStorage.getItem(key) || '[]');
+      const ticket = { id: order.reference, from: order.from, to: order.to, route: order.routeId,
+        time: result.paidAt ?? result.checkedAt, amount: amount / 100, mode: order.mode };
+      sessionStorage.setItem(key, JSON.stringify([ticket, ...previous.filter(item => item.id !== ticket.id)].slice(0, 50)));
+    } catch { /* Checkout also works when browser storage is unavailable. */ }
+  }, [status, result, order, amount]);
   const demo = (order?.mode ?? options?.mode) === 'demo';
   const razorpayTest = (order?.mode ?? options?.mode) === 'razorpay-test';
   const razorpayLive = (order?.mode ?? options?.mode) === 'razorpay-live';

@@ -2838,24 +2838,6 @@ footer {
   }
 }
 
-.staff-sign-in-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 2px 10px;
-  background: white;
-  border-radius: 8px;
-}
-.staff-sign-in-link img {
-  display: block;
-  width: 132px;
-  height: auto;
-}
-.staff-sign-in-link:focus-visible {
-  outline: 3px solid #d49a33;
-  outline-offset: 3px;
-}
-
 .citizen-passes fieldset { border:0; padding:0; margin:1rem 0; display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); align-items:end; }
 .citizen-passes label { display:grid; gap:.3rem; min-width:0; }
 .citizen-passes summary { cursor:pointer; }

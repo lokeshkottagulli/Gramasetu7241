@@ -1,0 +1,176 @@
+﻿/* Compact transit screens share the same page canvas, controls and floating dock. */
+body:has(.passenger-header) {background:#f5f5f7;color:#303035;font-family:var(--font-body)}
+.passenger-header {background:white;color:#262632;border-bottom:1px solid #eee;box-shadow:none}
+.passenger-header .brand {color:#222431}
+body:has(.ride-shell) .passenger-header,body:has(.ride-shell) #root>footer {display:none}
+body:has(.passenger-header) #root>footer {padding-bottom:110px}
+body:has(.ride-shell) .assistant-fab[aria-expanded="false"] {display:none}
+body:has(.ride-shell) .assistant-root {bottom:100px}
+.passenger-options {position:relative;margin-left:auto}
+.passenger-options summary,.ride-title button,.expand-map,.locate-map {display:grid;place-items:center;background:#fff;border:1px solid #e9e9ec;border-radius:50%;width:44px;height:44px;color:#45454b;cursor:pointer}
+.passenger-options summary::-webkit-details-marker {display:none}
+.passenger-options-panel {position:absolute;right:0;top:50px;padding:14px;background:white;border:1px solid #e3e3e7;border-radius:14px;box-shadow:0 8px 24px #18203922}
+.passenger-options-panel>button {width:100%;margin-top:8px;min-height:38px;border:0;border-radius:8px}
+.passenger-options-panel .accessibility-tools,.account-prefs .accessibility-tools {margin:0;gap:8px;display:flex}
+:is(.passenger-options-panel,.account-prefs) :is(.language-select,.listen-button) {background:#f5f5f7;color:#303035;border:1px solid #ddd}
+.ride-shell {box-sizing:border-box;width:min(100%,540px);margin:0 auto;padding:24px 18px 112px;color:#343437;min-height:100dvh;line-height:1.4}
+.ride-shell :is(h1,h2,h3,p) {margin:0}
+.ride-shell h1,.ride-shell h2 {font-family:inherit;letter-spacing:-.025em}
+.ride-shell button {font:inherit;color:inherit;cursor:pointer}
+.ride-title {display:flex;align-items:center;justify-content:space-between;min-height:58px;margin:8px 0 14px}
+.ride-title h1 {font-size:22px;font-weight:710}
+.ride-planner .ride-title h1,.ride-tickets .ride-title h1 {text-align:center;flex:1}
+.ride-planner .ride-title {padding-right:44px}
+.ride-account .ride-title {margin-bottom:0}
+.ride-dock {position:fixed;display:flex;align-items:stretch;justify-content:space-around;gap:0;bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:55;width:min(95%,420px);max-width:calc(100% - 38px);height:70px;margin:0;padding:0 6px;background:#fff;border:1px solid #e7e7eb;border-radius:38px;box-shadow:0 8px 16px #1a182633}
+.ride-dock button {display:grid;align-content:center;justify-items:center;gap:4px;flex:1;border:0;background:transparent;color:#77777c;font:650 11px var(--font-body);border-radius:40px}
+.ride-dock button[aria-current] {color:#e8423f}
+.ride-dock .dock-scan {flex:1.45;color:white;background:radial-gradient(ellipse at 50% 0,#a4a0ff,transparent 36%),linear-gradient(155deg,#056ef9,#6541fc);box-shadow:0 2px 5px #3348c84a;font-size:10px}
+.ride-dock .dock-scan svg {width:28px;height:25px}
+.ride-home {width:min(100%,1040px);padding:0 0 110px;background:#f2f1f7}
+.ride-map-panel {position:relative;background:#e6f0ed;overflow:hidden}
+.ride-map-panel .ride-map {width:100%;height:clamp(150px,24dvh,245px)}
+.ride-map-panel .maplibregl-ctrl-top-left {display:none}
+.ride-map-panel .maplibregl-ctrl-attrib {font-size:9px;line-height:12px}
+.ride-map-panel .transit-map-status {position:absolute;top:4px;left:8px;max-width:65%;font-size:11px;background:white}
+.ride-map-pin {display:grid;place-items:center;background:#4c1937;color:#ffeca2;border:2px solid white;border-radius:11px 11px 11px 3px;width:34px;height:34px}
+.ride-shell .expand-map,.ride-shell .locate-map {position:absolute;right:14px;top:16px;width:37px;height:37px;box-shadow:0 2px 8px #28263327}
+.expand-map svg,.locate-map svg {width:18px}
+.ride-content {display:grid;gap:20px}
+.ride-main-col {display:grid;gap:20px}
+.search-sheet {position:relative;text-align:center;padding:15px 8% 0;background:linear-gradient(#90e6f4,#d6ffec 67%,#f2f1f7 68%);font-weight:650}
+.search-sheet p {display:flex;justify-content:center;align-items:center;gap:6px;margin:0 0 3px}
+.ride-shell .ride-search {display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-radius:19px;color:white;background:linear-gradient(103deg,#d50fc3,#f80038 60%,#f65e02);margin:18px 0 0;padding:16px 18px;font-weight:700;font-size:18px}
+.ride-shortcuts {display:flex;gap:8px;padding:3px 16px;overflow-x:auto}
+.ride-shortcuts button {flex:1;min-width:72px;min-height:96px;padding:9px 3px;display:grid;place-items:center;gap:4px;background:white;border:0;border-radius:22px;box-shadow:0 2px 3px #251f302e;font-size:12px;font-weight:700}
+.ride-shortcuts img {width:60px;height:50px;object-fit:contain}
+.ride-shortcuts i {display:grid;place-items:center;width:48px;height:48px;color:#414654;background:linear-gradient(#fff,#eeeff5);border-radius:15px}
+.ride-shortcuts i svg {width:30px;height:30px}
+.booking-strip,.ride-ticket-banner,.route-list {margin:0 16px}
+.booking-strip {display:flex;align-items:center;gap:10px;background:white;border-radius:24px;padding:10px 13px;box-shadow:0 2px 3px #17132226}
+.booking-strip>svg {color:#0a9778}
+.booking-strip span {flex:1;font-size:14px;font-weight:650}
+.booking-strip button {background:#8322ec;color:white;border:0;padding:8px 18px;border-radius:28px;font-weight:700}
+.booking-strip button:last-child {padding:4px;background:none;color:#333}
+.ride-shell .ride-ticket-banner {position:relative;display:flex;align-items:center;justify-content:space-between;overflow:hidden;text-align:left;padding:20px 7%;height:clamp(155px,23vh,215px);border:0;border-radius:22px;background:radial-gradient(ellipse at 99% 140%,#fff9ed 0 50%,transparent 50.4%),#ffda45;color:#201f22}
+.ride-ticket-banner strong {display:block;max-width:5ch;font-size:clamp(30px,7vw,52px);line-height:.98;letter-spacing:-.06em}
+.ride-ticket-banner span>small {margin-top:12px;display:flex;align-items:center;gap:4px;font-weight:700}
+.ticket-phone {align-self:flex-start;width:45%;max-width:140px;background:#fff;overflow:hidden;border:7px solid #212126;border-radius:22px;transform:rotate(2deg);padding-bottom:14px;text-align:center}
+.ticket-phone img {width:100%;height:65px;object-fit:contain;background:#477af2}
+.ticket-phone b,.ticket-phone small {display:block;font-size:12px}
+.ticket-phone small {margin:5px 8px;padding:7px 0;background:#0069ed;color:white;border-radius:6px}
+.ride-card,.ticket-stub {background:white;border-radius:20px;border:1px solid #eeeef0;padding:17px}
+.ride-card h2 {font-size:20px}
+.ride-row,.planner-results button {display:flex;align-items:center;gap:14px;width:100%;min-height:55px;padding:12px 1px;text-align:left;border:0;border-bottom:1px solid #efeff2;background:white;color:#343437;text-decoration:none}
+.ride-row:last-child {border-bottom:0}
+.ride-row span,.planner-results span {flex:1;min-width:0}
+.ride-row i,.planner-results i {display:grid;place-items:center}
+.ride-row small,.planner-results small {display:block;color:#686872;font-size:13px}
+.map-expanded .ride-map {height:calc(100dvh - 273px);min-height:240px}
+.map-expanded .search-sheet {background:white;border-radius:28px 28px 0 0;margin-top:-5px;padding-top:34px}
+.map-expanded .search-sheet::before {content:'';position:absolute;left:44%;top:9px;width:12%;height:4px;background:#ddd;border-radius:8px}
+.map-expanded .locate-map {top:auto;bottom:25px}
+.ride-shell .stops-switch {position:absolute;top:15px;left:14px;color:white;background:#363539;border:0;border-radius:15px;padding:9px 13px;display:flex;align-items:center;gap:10px;font-weight:bold}
+.stops-switch i {width:36px;height:22px;border-radius:12px;background:gray;padding:3px}
+.stops-switch i::after {content:'';display:block;background:white;width:16px;height:16px;border-radius:50%}
+.stops-switch[aria-pressed=true] i {background:#0087ff}
+.stops-switch[aria-pressed=true] i::after {margin-left:auto}
+.planner-fields {background:#ededee;border:1px solid #e5e5e8;border-radius:24px;padding:6px}
+.planner-fields label {display:flex;align-items:center;gap:10px;padding:10px;min-height:58px}
+.planner-fields label:last-child {background:#fff;border-radius:19px}
+.planner-fields i,.planner-results i {display:grid;place-items:center;background:#f69915;color:white;width:32px;height:32px;border-radius:50%;flex:none}
+.planner-fields label:last-child i {background:#097bfa}
+.planner-fields span,.planner-fields input {min-width:0;flex:1}
+.planner-fields input,.planner-fields select {font:650 16px var(--font-body);border:0;background:transparent;color:#353539;width:100%;padding:4px}
+.planner-fields small {display:block;padding-left:4px;color:#727277}
+.planner-fields button {border:0;border-radius:50%;width:27px;height:27px}
+.planner-filters {display:flex;gap:8px;margin:16px 0;overflow:auto}
+.planner-filters button {border:1px solid #eee;background:white;border-radius:22px;padding:9px 12px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-weight:700}
+.planner-filters [aria-pressed=true] {border-color:#aeb9c8}
+.planner-results button {background:transparent;min-height:68px}
+.planner-results i {color:#294f3b;background:#c9e1bf}
+.planner-results button:nth-child(even) i {background:#b3e1fb;color:#254665}
+.ride-passes {background:#f1f1f1;padding-inline:9px}
+.ride-passes .ride-title {padding:0 12px}
+.ride-pass {padding:0 24px 30px;overflow:hidden;text-align:center;border-radius:34px}
+.pass-hero {width:calc(100% + 48px);margin:0 -24px;display:block}
+.ride-pass p {margin:8px auto 22px;max-width:30ch;color:#606065}
+.ride-pass h3 {text-align:left;color:#777;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.pass-choice {position:relative;display:flex;align-items:center;gap:12px;padding:16px 12px;border:3px solid #087bed;border-radius:20px;margin-top:8px;text-align:left}
+.pass-choice>svg:first-child {box-sizing:content-box;padding:16px 8px;border-radius:6px;background:linear-gradient(125deg,#ba903a,#fff1b7,#a27724);color:#674b18}
+.pass-choice>svg:last-child {position:absolute;top:-7px;right:-6px;padding:3px;border-radius:50%;background:#087bed;color:white}
+.pass-choice small {display:block;margin-top:6px;background:#f4f4f5;border-radius:6px;padding:4px 8px}
+.ride-shell .ride-action {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border:0;border-radius:13px;margin-top:20px;background:#087bea;color:white;font-weight:700}
+.ride-action:disabled {background:#ccc;color:white}
+.ride-profile {display:flex;align-items:center;gap:16px;margin:12px 0 26px}
+.ride-profile i {display:grid;place-items:center;background:#f54339;color:white;width:72px;height:72px;border-radius:50%}
+.ride-profile svg {width:33px;height:33px}
+.ride-account .ride-card {padding:0 16px;margin-bottom:16px}
+.account-prefs summary {display:flex;align-items:center;gap:13px;min-height:55px;font-weight:650;cursor:pointer}
+.account-prefs .accessibility-tools {padding:0 0 12px}
+.ticket-stub {padding:15px 15px 10px;margin-bottom:21px}
+.ticket-stub>div,.ticket-stub aside {display:flex;align-items:center;gap:12px}
+.ticket-stub img {width:55px}
+.ticket-stub span {flex:1;min-width:0}
+.ticket-stub strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.ticket-stub span small {display:inline-flex;align-items:center;gap:4px;color:#87611a;background:#fff5d7;border-radius:5px;padding:2px 5px;margin-bottom:4px}
+.ticket-stub b {font-size:24px}
+.ticket-stub aside {margin-top:13px;padding-top:10px;border-top:1px dashed #ddd;justify-content:space-between;font-size:12px;color:#666}
+.ticket-stub aside small {padding:4px 8px;background:#f2f2f4;border-radius:8px}
+.tickets-list>p {padding:24px 16px;background:white;border-radius:18px;text-align:center}
+.ride-scan {padding:0;background:#222;display:flex;flex-direction:column}
+.ride-camera {position:relative;display:grid;place-items:center;height:64dvh;min-height:320px;background:radial-gradient(at 40% 65%,#53524c,#181818 70%);overflow:hidden}
+.ride-camera video {position:absolute;width:100%;height:100%;object-fit:cover}
+.scan-frame {position:relative;width:min(69vw,295px);aspect-ratio:1;border-radius:24px;box-shadow:0 0 0 100vmax #0007}
+.scan-frame::before {content:'';position:absolute;inset:9px;border:3px solid white;border-radius:19px;mask:conic-gradient(at 17% 17%,transparent 0 75%,black 0) 0 0/50% 50%,conic-gradient(at 83% 17%,transparent 0 0,black 0 25%,transparent 0) 100% 0/50% 50%,conic-gradient(at 17% 83%,transparent 0 50%,black 0 75%,transparent 0) 0 100%/50% 50%,conic-gradient(at 83% 83%,transparent 0 25%,black 0 50%,transparent 0) 100% 100%/50% 50%;mask-repeat:no-repeat}
+.scan-tools {position:absolute;bottom:18px;left:12px;right:12px;display:flex;justify-content:center}
+.scan-tools button {display:flex;align-items:center;gap:8px;background:white;color:#0963ad;border-radius:24px;border:0;padding:12px 16px;font-weight:700}
+.scan-tools button:first-child {position:absolute;left:0;padding:11px;color:#444}
+.scan-sheet {flex:1;border-radius:27px 27px 0 0;padding:24px 22px}
+.scan-sheet h2 {display:flex;align-items:center;gap:12px;font-size:16px}
+.scan-symbol {display:grid;place-items:center;border-radius:8px;background:#075dc2;color:white;padding:11px}
+.scan-sheet label {display:block;font-size:13px;color:#555;margin-top:20px}
+.scan-sheet input {display:block;width:100%;font-size:24px;letter-spacing:.15em;padding:12px 4px;border:0;border-bottom:3px solid #ccc;background:white;color:#222}
+@media(min-width:761px){
+ .ride-home {margin:20px auto 0;border-radius:24px;overflow:hidden}
+ .ride-home:not(.map-expanded) .ride-content {grid-template-columns:1.4fr 1fr;align-items:start;margin:16px}
+ .ride-home:not(.map-expanded) .search-sheet {background:white;border-radius:20px;padding:18px}
+ .ride-home:not(.map-expanded) .route-list {margin:0}
+}
+@media(max-width:760px){
+ .ride-title {margin-top:env(safe-area-inset-top,0px)}
+ body:has(.ride-dock) .assistant-root {bottom:calc(88px + env(safe-area-inset-bottom))}
+ body:has(.ride-dock) .assistant-drawer {max-height:calc(100dvh - 160px)}
+}
+@media screen {
+ body:has(.passenger-header) main.inner.section {color:#30303a}
+ body:has(.passenger-header) main.inner.section :is(.panel,.onboard-grid>section) {border-radius:19px;border-color:#e5e5e9;box-shadow:0 2px 8px #22223308}
+ body:has(.passenger-header) main.inner.section .primary {background:#087bed;color:white;border-radius:12px;border:0}
+}
+@media print {.ride-dock {display:none}}
+@media screen and (max-width:600px){
+ .tracker-map-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));padding:10px}
+ .tracker-map-actions button,.speed-buttons button {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .tracker-map-wrap .tracker-map {height:clamp(260px,52dvh,440px)}
+ .schedule-card-top {flex-wrap:wrap;row-gap:6px}
+ .onboard-grid details>button {display:flex;justify-content:center;width:100%;min-height:44px;margin:8px 0 0}
+ .checkout .checkout-stops {grid-template-columns:minmax(0,1fr)}
+ .ride-dock button {min-width:0;line-height:1.2}
+}
+@media screen and (orientation:landscape) and (max-height:500px){
+ .tracker-map-wrap .tracker-map {height:68dvh;min-height:200px}
+ .assistant-root .assistant-drawer {max-height:calc(100dvh - 112px);overflow:auto}
+}
+@media screen {
+ .ride-home:not(.map-expanded) .ride-map {height:clamp(125px,18dvh,190px)}
+ .ride-pass {min-height:min(64dvh,550px);display:flex;flex-direction:column}
+ .ride-pass .ride-action {margin-top:auto}
+ .ride-pass .pass-choice {margin-bottom:22px}
+ body:has(.admin-dashboard) {background:#f6f6f8;color:#303035}
+ body:has(.admin-dashboard) #root>header {background:white;border-bottom:1px solid #e6e6eb;box-shadow:none}
+ body:has(.admin-dashboard) #root>header .brand {color:#262632}
+ body:has(.admin-dashboard) #root>header :is(.language-select,.listen-button) {border-color:#e0e0e5;background:#f5f5f7;color:#343438}
+ .admin-dashboard :is(.admin-sign-in,.admin-panel,.admin-metrics>div,.registration-panel) {border:1px solid #e6e6eb;border-radius:20px;background:white;box-shadow:0 2px 8px #22223308}
+ .admin-dashboard .primary {background:#087bea;color:white;border:0;border-radius:12px}
+ .admin-dashboard .admin-toolbar {border-radius:18px}
+}
