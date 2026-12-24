@@ -26,7 +26,11 @@ export async function razorpayRequest(path, body) {
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error(`Razorpay API returned HTTP ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(`Razorpay API returned HTTP ${response.status}`);
+    error.providerStatus = response.status;
+    throw error;
+  }
   return response.json();
 }
 

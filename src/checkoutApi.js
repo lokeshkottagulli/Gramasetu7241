@@ -30,6 +30,7 @@ export function checkoutBackend(order) {
   if (order?.backend) return order.backend;
   // Older Node test, demo, and UPI orders use signed tokens with a separator.
   if (order?.token?.includes('.')) return 'node';
+  if (!order && import.meta.env.VITE_NODE_LIVE_CHECKOUT === 'true') return 'node';
   return supabaseConfigured ? 'supabase' : 'node';
 }
 
@@ -37,6 +38,9 @@ async function fetchOptions(backend, signal) {
   const requestSignal = backend === 'supabase'
     ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : signal;
   const data = await api(backend, 'options', null, requestSignal);
+  if (import.meta.env.VITE_NODE_LIVE_CHECKOUT === 'true' && backend === 'node' && data?.mode !== 'razorpay-live') {
+    throw new Error('unavailable');
+  }
   if (!data?.mode || !data.fares || !Object.keys(data.fares).length) {
     throw new Error('unavailable');
   }

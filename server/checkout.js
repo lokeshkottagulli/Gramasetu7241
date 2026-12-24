@@ -156,11 +156,14 @@ export async function handleCheckout(request, response, path) {
     if (razorpayTest) {
       try {
         order.razorpayOrderId = await createOrder(amountPaise, reference, { routeId: route.id, passengers: String(passengers) });
-        savePassengerBooking(reference, body);
-        return respond(response, 201, testCheckout(order, sign(order)));
-      } catch {
+      } catch (error) {
+        if (error.providerStatus === 401) {
+          return respond(response, 503, { error: 'razorpayTestAuthFailed' });
+        }
         return respond(response, 502, { error: 'razorpayOrderUnavailable' });
       }
+      savePassengerBooking(reference, body);
+      return respond(response, 201, testCheckout(order, sign(order)));
     }
     const paymentQr = mode === 'live' ? upiUri(order) : `GIRI-RADHAM-DEMO-PAYMENT:${reference}`;
     savePassengerBooking(reference, body);
