@@ -196,18 +196,14 @@ export default function LiveTracker({ routes, fleet, stopCoords, language = 'en'
     const originStop = route.stops[0];
     const termStop = route.stops[route.stops.length - 1];
 
-    /* Spawn 2 buses:
-       Bus A: starts at 15% of the route, moving outbound towards destination
-       Bus B: starts at 75% of the route, moving inbound towards origin
-    */
-    const busList = [
-      {
-        ...fleet[0],
-        id: route.id + '-A',
-        label: route.id + ' Bus A',
+    const busList = fleet
+      .filter(bus => bus.routeId === route.id && bus.status === 'active')
+      .map(bus => ({
+        ...bus,
+        label: route.id + ' · ' + bus.vehicleNumber,
         distKm: totalKm * 0.15,
-        dir: 1, // 1 = forward, -1 = return
-        baseSpeedKmh: 36, // realistic 36 km/h bus speed
+        dir: 1,
+        baseSpeedKmh: 36,
         speedKmh: 36,
         dwellTimer: 0,
         position: getPositionAtKm(totalKm * 0.15, routeSegments.segments, totalKm),
@@ -215,23 +211,7 @@ export default function LiveTracker({ routes, fleet, stopCoords, language = 'en'
         nextStop: route.stops[1] || termStop,
         directionText: `Toward ${termStop}`,
         statusText: 'Moving',
-      },
-      {
-        ...fleet[1],
-        id: route.id + '-B',
-        label: route.id + ' Bus B',
-        distKm: totalKm * 0.75,
-        dir: -1,
-        baseSpeedKmh: 38,
-        speedKmh: 38,
-        dwellTimer: 0,
-        position: getPositionAtKm(totalKm * 0.75, routeSegments.segments, totalKm),
-        nearStop: termStop,
-        nextStop: originStop,
-        directionText: `Toward ${originStop}`,
-        statusText: 'Moving',
-      },
-    ];
+      }));
 
     let lastTime = performance.now();
     let lastRenderTime = 0;

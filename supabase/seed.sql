@@ -165,3 +165,12 @@ insert into public.schedules (from_place, to_place, service, service_te, departu
 insert into public.schedules (from_place, to_place, service, service_te, departures, return_info, return_info_te, note, note_te, sort_order) values ('Araku', 'Paderu → Chintapalli → Upper Sileru → Chinturu → Bhadrachalam', 'Long-distance / ghat corridor', 'దూరప్రాంత / ఘాట్ మార్గం', array['01:00 PM']::text[], NULL, NULL, 'Example departure; operating days and other departures were not specified.', 'ఇది ఒక ఉదాహరణ సమయం మాత్రమే; నడిచే రోజులు, ఇతర సమయాలు అందించలేదు.', 5) on conflict (from_place, to_place, sort_order) do update set service = excluded.service, service_te = excluded.service_te, departures = excluded.departures, return_info = excluded.return_info, return_info_te = excluded.return_info_te, note = excluded.note, note_te = excluded.note_te;
 insert into public.fleet_buses (id, vehicle_number, driver_name, seat_capacity, passengers, route_id, is_simulated, status) values ('A', 'DEMO-BUS-001', 'Demo Driver A', 52, 32, 'ASR-01', true, 'active') on conflict (id) do update set vehicle_number = excluded.vehicle_number, driver_name = excluded.driver_name, seat_capacity = excluded.seat_capacity, passengers = excluded.passengers, route_id = excluded.route_id, is_simulated = excluded.is_simulated, status = excluded.status;
 insert into public.fleet_buses (id, vehicle_number, driver_name, seat_capacity, passengers, route_id, is_simulated, status) values ('B', 'DEMO-BUS-002', 'Demo Driver B', 52, 40, 'ASR-02', true, 'active') on conflict (id) do update set vehicle_number = excluded.vehicle_number, driver_name = excluded.driver_name, seat_capacity = excluded.seat_capacity, passengers = excluded.passengers, route_id = excluded.route_id, is_simulated = excluded.is_simulated, status = excluded.status;
+
+-- Keep existing vehicle assignments and fill missing mandal routes.
+insert into public.fleet_buses (id, vehicle_number, driver_name, seat_capacity, passengers, route_id, is_simulated, status)
+select chr(64 + n), 'DEMO-BUS-' || lpad(n::text, 3, '0'), 'Demo Driver ' || chr(64 + n),
+       52, case n when 1 then 32 when 2 then 40 else 0 end, r.id, true, 'active'
+from generate_series(1, 11) as numbers(n)
+join public.routes r on r.id = 'ASR-' || lpad(n::text, 2, '0')
+where not exists (select 1 from public.fleet_buses b where b.route_id = r.id)
+on conflict do nothing;

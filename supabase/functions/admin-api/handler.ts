@@ -176,8 +176,17 @@ function computeBoardingState(row: Record<string, unknown>, nowMs: number): stri
   return null;
 }
 
+type LocalStore = {
+  recentPassengerBookings(): Array<{reference:string}>;
+  recentCitizenPasses(): unknown[];
+  findCitizenPass(id:string): Record<string,unknown> | undefined;
+  saveCitizenPass(pass:Record<string,unknown>): Record<string,unknown>;
+  fleet(): Array<Record<string,unknown> & {id:string,seatCapacity:number}>;
+  updateBus(id:string, patch:Record<string,unknown>): unknown;
+};
+
 export async function handleStaffRequest(req: Request, getAdminClient: () => ReturnType<typeof createClient>,
-  supabaseUrl: string, pubKey: string, getEnv: (key: string) => string | undefined) {
+  supabaseUrl: string, pubKey: string, getEnv: (key: string) => string | undefined, local?: LocalStore) {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -224,6 +233,12 @@ export async function handleStaffRequest(req: Request, getAdminClient: () => Ret
     const orders: Array<Record<string, unknown>> = [];
 
     for (const row of allRows) {
+      if (orders.length < 50) orders.push({
+        reference: row.reference, routeId: row.route_id, passengers: row.passengers,
+        updatedAt: Date.parse(row.updated_at || row.created_at),
+        ...(permissions.payments && {amountPaise: row.amount_paise, payment: row.payment_status}),
+        ...(permissions.boarding && {boarding: computeBoardingState(row, nowMs)}),
+      });
       if (permissions.payments) {
         if (row.payment_status === 'paid') {
           metrics.paid++;
@@ -243,13 +258,39 @@ export async function handleStaffRequest(req: Request, getAdminClient: () => Ret
       }
     }
 
+    const registers: Record<string, unknown> = {};
+    if (role === 'admin') {
+      const [bookings, passes] = await Promise.all([
+        supabaseAdmin.from('fare_orders')
+          .select('reference,route_id,boarding_stop,destination_stop,order_passengers!inner(passenger_index,passenger_name,age)')
+          .order('created_at',{ascending:false}).limit(50),
+        supabaseAdmin.from('citizen_passes')
+          .select('id,holder,starts,ends,issuer,issued_at,payment,photo:applicant->>photo')
+          .order('issued_at',{ascending:false}).limit(20),
+      ]);
+      if (!bookings.error) {
+        const cloud = bookings.data.map(row => ({
+          reference: row.reference, routeId: row.route_id, from: row.boarding_stop, to: row.destination_stop,
+          details: row.order_passengers.sort((a,b) => a.passenger_index-b.passenger_index)
+            .map(person => ({name:person.passenger_name,age:person.age})),
+        }));
+        const refs = new Set(cloud.map(row => row.reference));
+        registers.passengerBookings = [...cloud, ...(local?.recentPassengerBookings() ?? []).filter(row => !refs.has(row.reference))];
+      }
+      if (!passes.error) registers.citizenPasses = passes.data;
+      else if (local && passes.error.code === 'PGRST205') {
+        registers.citizenPasses = local.recentCitizenPasses();
+        registers.localPasses = true;
+      }
+    }
     let fleet: Array<Record<string, unknown>> = [];
     if (permissions.fleet) {
-      const { data: buses } = await supabaseAdmin
+      const { data: buses, error: fleetError } = await supabaseAdmin
         .from('fleet_buses')
         .select('id, vehicle_number, driver_name, seat_capacity, passengers, route_id, status')
         .order('id', { ascending: true });
-      fleet = (buses ?? []).map(bus => ({
+      if (fleetError) return json(502, {error:'adminDataUnavailable'});
+      fleet = local && !buses.length ? local.fleet() : buses.map(bus => ({
         id: bus.id,
         vehicleNumber: bus.vehicle_number,
         driverName: bus.driver_name,
@@ -261,6 +302,7 @@ export async function handleStaffRequest(req: Request, getAdminClient: () => Ret
     }
 
     return json(200, {
+      ...registers,
       onboard: null,
       account: { username, role },
       permissions,
@@ -294,12 +336,18 @@ export async function handleStaffRequest(req: Request, getAdminClient: () => Ret
     if (staff.role !== 'admin') return json(403,{error:'forbidden'});
     const pass = citizenPassInput(body,staff.username);
     if (!pass) return json(400,{error:'invalidPass'});
-    const {data:previous,error:lookupError} = await supabaseAdmin.from('citizen_passes').select('*').eq('id',pass.id).maybeSingle();
-    if (lookupError) return json(503,{error:'passUnavailable'});
+    const lookup = await supabaseAdmin.from('citizen_passes').select('*,applicant,payment').eq('id',pass.id).maybeSingle();
+    const fallback = lookup.error?.code === 'PGRST205' ? local : undefined;
+    if (lookup.error && !fallback) return json(503,{error:'passUnavailable'});
+    const previous = fallback ? fallback.findCitizenPass(pass.id) : lookup.data;
     if (previous) return sameCitizenPass(previous,pass) ? json(200,{pass:previous}) : json(409,{error:'passConflict'});
     if (!await verifiedContacts(supabaseAdmin.auth,pass.applicant,body.proofs)) return json(403,{error:'verifyContacts'});
     const outcome = await passPayment(action,pass,body,getEnv,razorpayRequest);
     if (!outcome.payment) return json(outcome.status,outcome.body);
+    if (fallback) {
+      const saved = fallback.saveCitizenPass({...pass,payment:outcome.payment});
+      return sameCitizenPass(saved,pass) ? json(200,{pass:saved}) : json(409,{error:'passConflict'});
+    }
     const {error} = await supabaseAdmin.from('citizen_passes').upsert({...pass,payment:outcome.payment},{onConflict:'id',ignoreDuplicates:true});
     if (error) return json(503,{error:'passUnavailable'});
     const {data:saved,error:readError} = await supabaseAdmin.from('citizen_passes').select('*').eq('id',pass.id).single();
@@ -343,11 +391,18 @@ export async function handleStaffRequest(req: Request, getAdminClient: () => Ret
     const id = typeof body.id === 'string' ? body.id.trim() : '';
     if (!id) return json(400, { error: 'invalidBus' });
 
-    const { data: existing } = await supabaseAdmin
+    const { data: remote, error: lookupError } = await supabaseAdmin
       .from('fleet_buses')
       .select('id, seat_capacity')
       .eq('id', id)
       .maybeSingle();
+    if (lookupError) return json(502,{error:'adminDataUnavailable'});
+    let existing = remote;
+    if (!remote && local) {
+      const {count} = await supabaseAdmin.from('fleet_buses').select('id',{count:'exact',head:true});
+      const bus = count === 0 && local.fleet().find(bus => bus.id === id);
+      if (bus) existing = {id,seat_capacity:bus.seatCapacity};
+    }
     if (!existing) return json(404, { error: 'busNotFound' });
 
     const patch: Record<string, unknown> = {};
@@ -365,6 +420,7 @@ export async function handleStaffRequest(req: Request, getAdminClient: () => Ret
       patch.status = body.status;
     }
     if (Object.keys(patch).length === 0) return json(400, { error: 'emptyUpdate' });
+    if (!remote && local) return json(200,{bus:local.updateBus(id,patch)});
 
     const { data: updated, error } = await supabaseAdmin
       .from('fleet_buses')

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BusFront, Check, ChevronRight, Clock, CreditCard
 import { STOP_COORDS } from './stopCoords.js';
 import { journal } from './boarding.js';
 import { translations } from './translations.js';
+import { teluguStops } from './teluguStops.js';
 
 const HomeMap = lazy(() => import('./PassengerMap.jsx'));
 export const passengerPages = ['home', 'planner', 'tickets', 'scan', 'passes', 'account'];
@@ -20,13 +21,23 @@ export function PassengerDock({ page, navigate, language }) {
   </nav>;
 }
 
-function BusScanner({ routes, book, t, back }) {
+function BusScanner({ routes, fleet = [], book, t, back }) {
   const video = useRef(null);
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState('');
   const [routeId, setRouteId] = useState('');
-  const bookRef = useRef(book);
-  bookRef.current = book;
+  const [result, setResult] = useState(() => new URLSearchParams(location.search));
+  const route = routes.find(r => r.id === result.get('board'));
+  const bus = fleet.find(b => String(b.id) === result.get('bus') && (!b.routeId || b.routeId === route?.id));
+  const stopName = name => t(name, teluguStops[name] || name);
+  useEffect(() => {
+    if (result.has('board') && location.search) {
+      const url = new URL(location.href);
+      url.searchParams.delete('board');
+      url.searchParams.delete('bus');
+      history.replaceState(history.state, '', url);
+    }
+  }, [result]);
   useEffect(() => {
     if (!active) return;
     let cancelled = false, stream, timer;
@@ -42,10 +53,11 @@ function BusScanner({ routes, book, t, back }) {
           try {
             const codes = await detector.detect(video.current);
             for (const code of codes) {
-              const url = URL.parse(code.rawValue);
+              const url = new URL(code.rawValue);
               const id = url?.searchParams.get('board');
               if (!cancelled && url?.origin === location.origin && routes.some(r => r.id === id)) {
-                bookRef.current(id);
+                setActive(false);
+                setResult(url.searchParams);
                 return;
               }
             }
@@ -60,15 +72,28 @@ function BusScanner({ routes, book, t, back }) {
     start();
     return () => { cancelled = true; clearTimeout(timer); stream?.getTracks().forEach(track => track.stop()); };
   }, [active, routes]);
+  if (route) return <section className="ride-card scan-sheet bus-result">
+    <button className="bus-back" onClick={() => { setResult(new URLSearchParams()); setMessage(''); }}>
+      <ArrowLeft size={18}/>{t('Back to scanner','స్కానర్‌కు తిరిగి వెళ్లండి')}</button>
+    <h2><span className="scan-symbol"><BusFront/></span>{t('Bus number','బస్సు నంబర్')} · {bus?.vehicleNumber || t('Unavailable','అందుబాటులో లేదు')}</h2>
+    <strong>{t('Route','రూట్')} {route.id}</strong>
+    {route.stops.length > 0 ? <>
+      <h3>{stopName(route.stops[0])} → {stopName(route.stops.at(-1))}</h3>
+      <b>{t('Stops in travel order','ప్రయాణ క్రమంలో స్టాప్‌లు')} ({route.stops.length})</b>
+      <ol>{route.stops.map((stop,i) => <li key={i}>{stopName(stop)}</li>)}</ol>
+      <button className="ride-action" onClick={() => book(route.id)}>{t('Book bus ticket','బస్సు టికెట్ బుక్ చేయండి')} »</button>
+    </> : <p>{t('Stops unavailable','స్టాప్‌లు అందుబాటులో లేవు')}</p>}
+  </section>;
   return <><div className="ride-camera"><video ref={video} playsInline muted /><div className="scan-frame" aria-hidden="true"/>
     <div className="scan-tools"><button aria-label={t('Back','వెనక్కి')} onClick={back}><ArrowLeft/></button>
     {'BarcodeDetector' in window && !active ? <button onClick={() => setActive(true)}><ScanLine size={17}/>{t('Open camera','కెమెరా తెరవండి')}</button> :
     <button onClick={() => document.getElementById('boarding-code')?.focus()}><ScanLine size={17}/>{t('Enter route','రూట్ నమోదు')}</button>}</div></div>
-    <div className="ride-card scan-sheet"><h2><span className="scan-symbol"><ScanLine/></span>{t('Book with a bus route','బస్సు రూట్‌తో బుక్ చేయండి')}</h2>
+    <div className="ride-card scan-sheet"><h2><span className="scan-symbol"><ScanLine/></span>{t('Scan for bus number, route and stops','బస్సు నంబర్, రూట్, స్టాప్‌ల కోసం స్కాన్ చేయండి')}</h2>
+    {result.has('board') && <p role="alert">{t('Unknown route. Try another code.','రూట్ కనుగొనబడలేదు.')}</p>}
     {message && <p role="status">{t('Camera unavailable. Choose your route below.','కెమెరా అందుబాటులో లేదు. రూట్ ఎంచుకోండి.')}</p>}
     <label>{t('Bus route ID','బస్సు రూట్ ఐడీ')}<input id="boarding-code" list="boarding-routes" autoComplete="off" value={routeId} placeholder={routes[0]?.id} onChange={e => setRouteId(e.target.value.toUpperCase())}/></label>
     <datalist id="boarding-routes">{routes.map(r => <option value={r.id} key={r.id}>{r.name}</option>)}</datalist>
-    <button className="ride-action" disabled={!routes.some(r => r.id === routeId)} onClick={() => book(routeId)}>{t('Book bus ticket','బస్సు టికెట్ బుక్ చేయండి')} »</button></div></>;
+    <button className="ride-action" disabled={!routes.some(r => r.id === routeId)} onClick={() => setResult(new URLSearchParams({board:routeId}))}>{t('View route and stops','రూట్, స్టాప్‌లు చూడండి')} »</button></div></>;
 }
 
 function RidePlanner({ stops, routes, from, setFrom, search, openRoute, t }) {
@@ -152,7 +177,7 @@ export function PassengerScreens({ preferences, page, language, guide, navigate,
       {rides.length ? rides.map(r => <article className="ticket-stub" key={r.id}><div><img src="/passenger/bus.webp" alt=""/><span><small><BusFront size={13}/> {t('Bus','బస్సు')}</small><strong>{r.from || r.route}</strong>{r.to && <strong>↘ {r.to}</strong>}</span><b>₹{r.amount}</b></div><aside><time>{new Date(r.time).toLocaleString(language === 'te' ? 'te-IN':'en-IN')}</time><small>{r.mode === 'razorpay-live' ? t('Paid','చెల్లించారు') : t('Pilot / test','పైలట్ / టెస్ట్')}</small></aside></article>) :
       <p>{t('Your tickets appear here after checkout or an onboard ride.','టికెట్ జారీ అయిన తర్వాత ఇక్కడ కనిపిస్తుంది.')}</p>}
       <button className="ride-action" onClick={() => book()}>{t('Book a ticket','టికెట్ బుక్ చేయండి')}</button></section>}
-    {page === 'scan' && <BusScanner routes={routes} book={book} t={t} back={() => navigate('home')}/>}
+    {page === 'scan' && <BusScanner routes={routes} fleet={guide.fleet} book={book} t={t} back={() => navigate('home')}/>}
     {page === 'account' && <><div className="ride-profile"><i><UserRound/></i><h2>{t('Passenger','ప్రయాణికుడు')}</h2></div><div className="ride-card">
       {row(Ticket,title.tickets,() => navigate('tickets'))}{row(CreditCard,title.passes,() => navigate('passes'))}
       {row(Route,text.navRoutes,() => openRoute(''))}

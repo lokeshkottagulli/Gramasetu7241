@@ -32,7 +32,7 @@ function App({ initialGuide }) {
   const { routes, stops: allStops, schedules: scheduleDetails, fleet: demoFleet } = guide;
   const totalStops = allStops.length;
   const totalRoutes = routes.length;
-  const [page, setPage] = useState(() => staffPortal ? 'admin' : checkoutLink ? 'checkout' : 'home');
+  const [page, setPage] = useState(() => staffPortal ? 'admin' : location.hash.startsWith(testCheckoutFragment) ? 'checkout' : checkoutLink ? 'scan' : 'home');
   useEffect(() => {
     if (initialGuide !== bundledGuide) return;
     const controller = new AbortController();
@@ -447,12 +447,13 @@ function App({ initialGuide }) {
             <div className="table-wrap panel status-table-wrap">
               <table className="status-table">
                 <thead>
-                  <tr><th>{text.vehicleNumber}</th><th>{text.driver}</th><th>{text.serviceStatus}</th><th>{text.capacity}</th><th>{text.traveling}</th><th>{text.emptySeats}</th></tr>
+                  <tr><th>{text.vehicleNumber}</th><th>{text.route}</th><th>{text.driver}</th><th>{text.serviceStatus}</th><th>{text.capacity}</th><th>{text.traveling}</th><th>{text.emptySeats}</th></tr>
                 </thead>
                 <tbody>
                   {demoFleet.map(bus => (
                     <tr key={bus.id}>
                       <td>{bus.vehicleNumber}</td>
+                      <td>{routes.find(route => route.id === bus.routeId)?.name ?? '—'}</td>
                       <td>{bus.driverName}</td>
                       <td><span className="status-simulated">{text.simulated}</span></td>
                       <td>{bus.seatCapacity}</td>

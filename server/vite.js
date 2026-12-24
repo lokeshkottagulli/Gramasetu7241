@@ -4,6 +4,7 @@ import { handleApi } from './api.js';
 
 const config = {
   configFile: false,
+  server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/*.sqlite*'] } },
   plugins: [{
     name: 'smartbus-api',
     configureServer(server) {

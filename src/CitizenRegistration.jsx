@@ -22,7 +22,7 @@ async function portrait(file) {
 
 export default function CitizenRegistration({language, routes, today, photo, setPhoto, children}) {
   const t=words[language];
-  const [channel,setChannel]=useState('mobile');
+  const [channel,setChannel]=useState('email');
   const [district,setDistrict]=useState('');
   const [error,setError]=useState(false);
   const sequence=useRef(0), upload=useRef(null), camera=useRef(null);

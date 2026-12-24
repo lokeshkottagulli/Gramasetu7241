@@ -1,7 +1,7 @@
 import PaymentCode from './PaymentCode.jsx';
 import { openRazorpayCheckout } from './razorpayCheckout.js';
 import CitizenRegistration from './CitizenRegistration.jsx';
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 
 const copy = {
   en: {verifyContacts:'Verify the selected contact before payment.',fee:'Pass fee (₹)', pay:'Collect payment and issue pass', receipt:'Payment receipt', test:'Test payment', paid:'Paid', qr:'Payment receipt QR code', qrError:'Could not display the receipt QR code.', passAmount:'Enter a fee between ₹1 and ₹100,000.', paymentPending:'Payment has not been confirmed. Retry with the same details to check again.', paymentMismatch:'The payment order does not match this application.', paymentUnavailable:'Razorpay is unavailable. Check the payment settings or retry with the same details.', photoRequired:'Upload or capture a JPEG photo before issuing the pass.',invalidPass:'Check the applicant details, mobile number, photo and dates.',

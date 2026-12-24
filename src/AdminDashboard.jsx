@@ -481,12 +481,13 @@ export default function AdminDashboard({ routes, language }) {
               </table>
             </div> : <p>{snapshot.passengerBookings == null ? text.unavailable : language === 'te' ? 'ప్రయాణికుల వివరాలు ఇంకా నమోదు కాలేదు.' : 'No passenger details have been recorded yet.'}</p>}
           </section>}
+          {snapshot.localPasses && <p role="status">{language === 'te' ? 'పాసులు ఈ సర్వర్‌లో స్థానికంగా నిల్వ అవుతాయి.' : 'Passes are stored locally on this server.'}</p>}
           {signedIn && snapshot.account.role === 'admin' && <CitizenPasses routes={routes} language={language} passes={snapshot.citizenPasses}
             issue={async (action, body) => {
               const result = backend === 'supabase'
                 ? await invokeEdgeJson('admin-api',action,{method:'POST',accessToken:sessionToken,body})
                 : await nodeAdmin(action,{body});
-              if (action === 'citizen-pass') setRefresh(n => n + 1);
+              if (result.pass) setRefresh(n => n + 1);
               return result;
             }} />}
           {snapshot.onboard && <section><h2>Onboard pilot records</h2>
@@ -571,6 +572,7 @@ export default function AdminDashboard({ routes, language }) {
                   <thead>
                     <tr>
                       <th scope="col">{text.vehicle}</th>
+                      <th scope="col">{text.route}</th>
                       {canManage && <th scope="col">{text.driver}</th>}
                       <th scope="col">{text.passengers}</th>
                       <th scope="col">{text.seats}</th>
@@ -581,6 +583,7 @@ export default function AdminDashboard({ routes, language }) {
                     {snapshot.fleet.map(bus => (
                       <tr key={bus.id}>
                         <td>{bus.vehicleNumber}</td>
+                        <td>{routes.find(route => route.id === bus.routeId)?.name ?? bus.routeId ?? '—'}</td>
                         {canManage && <td>{bus.driverName ?? '—'}</td>}
                         <td>
                           {canManage ? <div className="admin-fleet-controls">

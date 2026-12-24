@@ -237,10 +237,15 @@ export const scheduleDetails = [
   },
 ];
 
-export const demoFleet = [
-  { id: 'A', vehicleNumber: 'DEMO-BUS-001', driverName: 'Demo Driver A', seatCapacity: 52, passengers: 32 },
-  { id: 'B', vehicleNumber: 'DEMO-BUS-002', driverName: 'Demo Driver B', seatCapacity: 52, passengers: 40 },
-];
+export const demoFleet = routes.map(route => {
+  const number = Number(route.id.slice(4));
+  const id = String.fromCharCode(64 + number);
+  return {
+    id, routeId: route.id, vehicleNumber: 'DEMO-BUS-' + String(number).padStart(3, '0'),
+    driverName: 'Demo Driver ' + id, seatCapacity: 52, passengers: [32, 40][number - 1] ?? 0,
+    status: 'active', isSimulated: true,
+  };
+});
 
 export const guide = {
   routes,

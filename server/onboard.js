@@ -1,10 +1,12 @@
 ﻿import { DatabaseSync } from 'node:sqlite';
 import { readBody } from './http-body.js';
 
+import { demoFleet } from './guide-data.js';
 let database;
 function store() {
   if (!database) {
     database = new DatabaseSync(process.env.ONBOARD_DATABASE || 'onboard-pilot.sqlite');
+    database.exec('CREATE TABLE IF NOT EXISTS demo_bus_state(id TEXT PRIMARY KEY, passengers INTEGER, status TEXT)');
     database.exec("CREATE TABLE IF NOT EXISTS citizen_passes(id TEXT PRIMARY KEY, holder TEXT NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL, issuer TEXT NOT NULL, issued_at TEXT NOT NULL)");
     if (!database.prepare('PRAGMA table_info(citizen_passes)').all().some(column => column.name === 'applicant')) {
       database.exec('ALTER TABLE citizen_passes ADD COLUMN applicant TEXT');
@@ -41,6 +43,21 @@ export function onboardOverview(permissions) {
     totals: permissions.payments ? db.prepare("SELECT route, SUM(CASE WHEN type='ride' THEN amount ELSE 0 END) AS fares, SUM(CASE WHEN type='recharge' THEN amount ELSE 0 END) AS credits FROM events GROUP BY route").all() : [],
     faults: permissions.fleet ? db.prepare("SELECT id,route,detail,time FROM events WHERE type='fault' ORDER BY time DESC LIMIT 20").all() : [],
   };
+}
+
+export function localFleet() {
+  const states = store().prepare('SELECT * FROM demo_bus_state').all();
+  return demoFleet.map(bus => {
+    const state = states.find(row => row.id === bus.id);
+    return {...bus, passengers:state?.passengers ?? bus.passengers, status:state?.status ?? bus.status};
+  });
+}
+
+export function updateBus(id, patch) {
+  store().prepare(`INSERT INTO demo_bus_state VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET
+    passengers=coalesce(excluded.passengers, passengers), status=coalesce(excluded.status,status)`)
+    .run(id,patch.passengers ?? null,patch.status ?? null);
+  return localFleet().find(bus => bus.id === id);
 }
 
 export function findCitizenPass(id) {

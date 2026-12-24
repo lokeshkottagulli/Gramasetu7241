@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { handleStaffRequest } from '../supabase/functions/admin-api/handler.ts';
 import { readBody } from './http-body.js';
 import { isTrustedBrowserOrigin } from './security.js';
+import { recentPassengerBookings, recentCitizenPasses, findCitizenPass, saveCitizenPass, localFleet, updateBus } from './onboard.js';
 
 export async function handleSupabaseAdmin(request, response, pathname) {
   if (request.method === 'POST' && !isTrustedBrowserOrigin(request)) {
@@ -20,6 +21,8 @@ export async function handleSupabaseAdmin(request, response, pathname) {
   const url = process.env.SUPABASE_URL;
   const result = await handleStaffRequest(req, () => createClient(url, process.env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }), url, process.env.SUPABASE_PUBLISHABLE_KEY, key => process.env[key]);
+  }), url, process.env.SUPABASE_PUBLISHABLE_KEY, key => process.env[key], {
+    recentPassengerBookings, recentCitizenPasses, findCitizenPass, saveCitizenPass, fleet:localFleet, updateBus,
+  });
   response.writeHead(result.status).end(await result.text());
 }

@@ -1,6 +1,10 @@
 import { guide as fallbackGuide } from './guide-data.js';
 import { createServerSupabaseClient, isSupabaseConfigured } from './supabase.js';
 
+import { localFleet } from './onboard.js';
+function localGuide() {
+  return {...fallbackGuide, fleet:localFleet()};
+}
 const CACHE_TTL_MS = 30000;
 let cachedGuide = null;
 let cachedAt = 0;
@@ -60,7 +64,7 @@ function mapSupabaseGuide(routesRows, routeStopsRows, schedulesRows, fleetRows) 
 /** Loads transit guide from Supabase Postgres with brief caching and bundled fallback. */
 export async function loadTransitGuide({ force = false } = {}) {
   if (!isSupabaseConfigured()) {
-    return fallbackGuide;
+    return localGuide();
   }
 
   const now = Date.now();
@@ -69,7 +73,7 @@ export async function loadTransitGuide({ force = false } = {}) {
   }
 
   const supabase = createServerSupabaseClient();
-  if (!supabase) return fallbackGuide;
+  if (!supabase) return localGuide();
 
   try {
     const [routesRes, routeStopsRes, schedulesRes, fleetRes] = await Promise.all([
@@ -80,13 +84,13 @@ export async function loadTransitGuide({ force = false } = {}) {
     ]);
 
     if (routesRes.error || routeStopsRes.error || schedulesRes.error || fleetRes.error || !routesRes.data?.length) {
-      return cachedGuide ?? fallbackGuide;
+      return cachedGuide ?? localGuide();
     }
 
     cachedGuide = mapSupabaseGuide(routesRes.data, routeStopsRes.data, schedulesRes.data, fleetRes.data);
     cachedAt = now;
     return cachedGuide;
   } catch {
-    return cachedGuide ?? fallbackGuide;
+    return cachedGuide ?? localGuide();
   }
 }

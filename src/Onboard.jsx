@@ -9,6 +9,10 @@ import { journal, pilotFare, syncJournal, updateJournal } from './boarding.js';
 export default function Onboard({ guide, language, playSpeech, showCardServices = false }) {
   const [routeId, selectRoute] = useState(guide.routes[0].id);
   const route = guide.routes.find(item => item.id === routeId);
+  const buses = (guide.fleet ?? []).filter(bus => bus.vehicleNumber && (!bus.routeId || bus.routeId === routeId) && (!bus.status || bus.status === 'active'));
+  const [selectedBus, setSelectedBus] = useState('');
+  const busId = buses.length === 1 ? String(buses[0].id)
+    : buses.some(bus => String(bus.id) === selectedBus) ? selectedBus : '';
   const [from, setFrom] = useState(route.stops[0]);
   const [to, setTo] = useState(route.stops[1]);
   const [display, setDisplay] = useState(route.stops[1]);
@@ -55,9 +59,12 @@ export default function Onboard({ guide, language, playSpeech, showCardServices 
     let active = true;
     const link = new URL(location.pathname, location.origin);
     link.searchParams.set('board', routeId);
+    if (busId) link.searchParams.set('bus', busId);
+    setQr('');
+    if (buses.length && !busId) return;
     QRCode.toDataURL(link.href).then(value => active && setQr(value)).catch(() => active && setQr(''));
     return () => { active = false; };
-  }, [routeId]);
+  }, [routeId, busId, buses.length]);
   useEffect(() => {
     const refresh = () => setState(journal());
     window.addEventListener('storage', refresh);
@@ -131,7 +138,12 @@ export default function Onboard({ guide, language, playSpeech, showCardServices 
       selectRoute(next.id); setFrom(next.stops[0]); setTo(next.stops[1]); setDisplay(next.stops[1]); setTicket(null);
     }}>{guide.routes.map(r => <option key={r.id} value={r.id}>{label(r.name)}</option>)}</select></label>
     <div className="onboard-grid"><section><h2>{label("Boarding")}</h2>
-    {qr && <img src={qr} width="148" height="148" alt={label("Scan to open checkout for this bus route")} />}
+    {buses.length > 0 && <label>{telugu ? 'బస్సు నంబర్' : 'Bus number'}
+      <select value={busId} onChange={e => setSelectedBus(e.target.value)}>
+        <option value="">{telugu ? 'QR కోసం బస్సు ఎంచుకోండి' : 'Select a bus to generate QR'}</option>
+        {buses.map(bus => <option key={bus.id} value={bus.id}>{bus.vehicleNumber}</option>)}
+      </select></label>}
+    {qr && <img src={qr} width="180" height="180" alt={telugu ? 'బస్సు వివరాల కోసం స్కాన్ చేయండి' : 'Scan for bus and route details'} />}
     <label>{label("Boarding stop")}<select value={from} onChange={e => setFrom(e.target.value)}>{choices}</select></label>
     <label>{label("Destination")}<select value={to} onChange={e => setTo(e.target.value)}>{choices}</select></label>
     <label>{label("Passengers")}<input type="number" min="1" max="20" value={count} onChange={e => setCount(e.target.value)} /></label>
